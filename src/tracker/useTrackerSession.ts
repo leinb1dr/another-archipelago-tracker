@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SlotSession } from "../protocol/connectPackets";
 import type { RoomInfo } from "../protocol/roomInfo";
+import { slotDataPackageGames } from "../protocol/dataPackageGames";
 import {
   buildGetDataPackagePacket,
   buildGetPacket,
@@ -69,8 +70,7 @@ export function useTrackerSession(options: {
       setTracker(next);
       setProtocolError(null);
 
-      const games =
-        roomInfo.games.length > 0 ? roomInfo.games : [session.game];
+      const games = slotDataPackageGames(roomInfo.games, session.game);
       const hintsKey = readHintsStorageKey(connected.team, connected.slot);
       const groupsKey = locationNameGroupsStorageKey(session.game);
       sendArchipelagoPacket(ws, buildGetDataPackagePacket(games));

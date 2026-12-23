@@ -26,6 +26,23 @@ test.describe("connection", () => {
 
   test("connects over real WebSocket to local server and shows RoomInfo", async ({ page }) => {
     const assertNoPageErrors = trackPageErrors(page);
+    const outboundPackets: Array<{ cmd?: string; games?: unknown }> = [];
+    page.on("websocket", (ws) => {
+      if (!ws.url().includes(":53087")) return;
+      ws.on("framesent", (frame) => {
+        try {
+          const parsed = JSON.parse(String(frame.payload)) as unknown;
+          if (!Array.isArray(parsed)) return;
+          for (const packet of parsed) {
+            if (packet && typeof packet === "object") {
+              outboundPackets.push(packet as { cmd?: string; games?: unknown });
+            }
+          }
+        } catch {
+          /* ignore non-JSON frames */
+        }
+      });
+    });
     await page.goto("/");
     await page.getByLabel("Host").fill("127.0.0.1");
     await page.getByLabel("Port").fill("53087");
@@ -78,11 +95,39 @@ test.describe("connection", () => {
     await expect(messageLog).toContainText("integration-ws-seed");
     await expect(messageLog).toContainText("Pick Me Game");
 
+    await expect
+      .poll(() => outboundPackets.find((packet) => packet.cmd === "GetDataPackage"))
+      .toEqual({
+        cmd: "GetDataPackage",
+        games: ["Pick Me Game", "Second Quest"],
+      });
+
     assertNoPageErrors();
   });
 
   test("registers multiple slots and switches active tracker session", async ({ page }) => {
     const assertNoPageErrors = trackPageErrors(page);
+    const slotGetDataPackage: Array<{ cmd?: string; games?: unknown }> = [];
+    page.on("websocket", (ws) => {
+      if (!ws.url().includes(":53087")) return;
+      ws.on("framesent", (frame) => {
+        try {
+          const parsed = JSON.parse(String(frame.payload)) as unknown;
+          if (!Array.isArray(parsed)) return;
+          for (const packet of parsed) {
+            if (
+              packet &&
+              typeof packet === "object" &&
+              (packet as { cmd?: string }).cmd === "GetDataPackage"
+            ) {
+              slotGetDataPackage.push(packet as { cmd?: string; games?: unknown });
+            }
+          }
+        } catch {
+          /* ignore non-JSON frames */
+        }
+      });
+    });
     await page.goto("/");
     await page.getByLabel("Host").fill("127.0.0.1");
     await page.getByLabel("Port").fill("53087");
@@ -94,6 +139,16 @@ test.describe("connection", () => {
 
     await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
     await expect(page.getByText(/Dandoku · Pick Me Game/)).toBeVisible();
+    await expect
+      .poll(() =>
+        slotGetDataPackage.some(
+          (packet) =>
+            Array.isArray(packet.games) &&
+            packet.games.includes("Pick Me Game") &&
+            packet.games.includes("Second Quest"),
+        ),
+      )
+      .toBe(true);
     const activeSlotCombobox = page.getByRole("combobox", { name: /Active slot/i });
     await expect(activeSlotCombobox).toBeVisible();
     await expect(activeSlotCombobox).toContainText("Dandoku");

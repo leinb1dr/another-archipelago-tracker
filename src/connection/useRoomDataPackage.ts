@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { RoomInfo } from "../protocol/roomInfo";
+import { uniqueDataPackageGames } from "../protocol/dataPackageGames";
 import {
   buildGetDataPackagePacket,
   type DataPackageContents,
@@ -13,10 +14,6 @@ export type RoomDataPackageState = {
   data: DataPackageContents | null;
 };
 
-function uniqueGames(games: string[]): string[] {
-  return Array.from(new Set(games.map((game) => game.trim()).filter(Boolean)));
-}
-
 function isDataPackagePacket(packet: unknown): packet is DataPackagePacket {
   if (packet === null || typeof packet !== "object") return false;
   const candidate = packet as { cmd?: unknown; data?: unknown };
@@ -24,7 +21,7 @@ function isDataPackagePacket(packet: unknown): packet is DataPackagePacket {
 }
 
 export function useRoomDataPackage(socket: WebSocket | null, room: RoomInfo | null): RoomDataPackageState {
-  const requestedGames = useMemo(() => uniqueGames(room?.games ?? []), [room?.games]);
+  const requestedGames = useMemo(() => uniqueDataPackageGames(room?.games ?? []), [room?.games]);
   const requestedGamesKey = requestedGames.join("\u0000");
   const [state, setState] = useState<RoomDataPackageState>({
     status: "idle",
@@ -56,6 +53,7 @@ export function useRoomDataPackage(socket: WebSocket | null, room: RoomInfo | nu
     };
 
     socket.addEventListener("message", onMessage);
+    // Always send, including when RoomInfo.games is empty (`games: []`).
     sendArchipelagoPacket(socket, buildGetDataPackagePacket(requestedGames));
 
     return () => {
