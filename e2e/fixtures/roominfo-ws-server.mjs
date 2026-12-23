@@ -38,33 +38,44 @@ const server = createServer((req, res) => {
 
 const wss = new WebSocketServer({ server });
 
-function dataPackageReply() {
+const ALL_GAME_PACKAGES = {
+  [GAME_A]: {
+    location_name_to_id: {
+      "E2E Location Alpha": 100,
+      "E2E Location Beta": 101,
+      "E2E Scout Target": 102,
+    },
+    item_name_to_id: {
+      "E2E Item": 200,
+      "Shared Trinket": 201,
+    },
+  },
+  [GAME_B]: {
+    location_name_to_id: {
+      "SQ Location One": 300,
+      "SQ Location Two": 301,
+    },
+    item_name_to_id: {
+      "SQ Item": 400,
+    },
+  },
+};
+
+/**
+ * Archipelago 0.6.8+: missing `games` is treated as an empty set and the
+ * server returns `"games": {}`. Only requested, known games are included.
+ */
+function dataPackageReply(requestedGames) {
+  const names = Array.isArray(requestedGames) ? requestedGames : [];
+  const games = {};
+  for (const name of names) {
+    if (typeof name === "string" && ALL_GAME_PACKAGES[name]) {
+      games[name] = ALL_GAME_PACKAGES[name];
+    }
+  }
   return {
     cmd: "DataPackage",
-    data: {
-      games: {
-        [GAME_A]: {
-          location_name_to_id: {
-            "E2E Location Alpha": 100,
-            "E2E Location Beta": 101,
-            "E2E Scout Target": 102,
-          },
-          item_name_to_id: {
-            "E2E Item": 200,
-            "Shared Trinket": 201,
-          },
-        },
-        [GAME_B]: {
-          location_name_to_id: {
-            "SQ Location One": 300,
-            "SQ Location Two": 301,
-          },
-          item_name_to_id: {
-            "SQ Item": 400,
-          },
-        },
-      },
-    },
+    data: { games },
   };
 }
 
@@ -172,7 +183,7 @@ wss.on("connection", (socket) => {
           });
         }
         if (p.cmd === "GetDataPackage") {
-          reply.push(dataPackageReply());
+          reply.push(dataPackageReply(p.games));
         }
         if (p.cmd === "Get" && Array.isArray(p.keys)) {
           reply.push(retrievedReply(p.keys));

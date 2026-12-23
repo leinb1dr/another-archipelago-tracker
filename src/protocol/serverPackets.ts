@@ -95,7 +95,8 @@ export interface PrintJsonPacket {
 
 export interface GetDataPackagePacket {
   cmd: "GetDataPackage";
-  games?: string[];
+  /** Required on Archipelago 0.6.8+: missing `games` is treated as an empty set. */
+  games: string[];
 }
 
 export interface GetPacket {
@@ -118,7 +119,7 @@ export interface UpdateHintPacket {
 }
 
 export function buildGetDataPackagePacket(games: string[]): GetDataPackagePacket {
-  return { cmd: "GetDataPackage", games: games.length ? games : undefined };
+  return { cmd: "GetDataPackage", games };
 }
 
 export function buildGetPacket(keys: string[]): GetPacket {

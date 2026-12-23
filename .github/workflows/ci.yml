@@ -14,7 +14,8 @@ concurrency:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    # Keep the last known-good runner while Playwright install is verified on CI.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
