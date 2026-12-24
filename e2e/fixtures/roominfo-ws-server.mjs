@@ -1,6 +1,7 @@
 /**
  * HTTP + WebSocket server for e2e: GET /health; first frame RoomInfo; Connect → Connected;
- * GetDataPackage → DataPackage; Get → Retrieved (hints + location groups).
+ * GetDataPackage → DataPackage; Get → Retrieved (hints + location groups);
+ * Say `!hint` / CreateHints → hint updates or CommandResult refusal.
  */
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
@@ -48,6 +49,8 @@ const ALL_GAME_PACKAGES = {
     item_name_to_id: {
       "E2E Item": 200,
       "Shared Trinket": 201,
+      "E2E Mystery Relic": 202,
+      "E2E Locked Relic": 203,
     },
   },
   [GAME_B]: {
@@ -60,6 +63,17 @@ const ALL_GAME_PACKAGES = {
     },
   },
 };
+
+/** Item placed at each location in the fixture worlds. */
+const LOCATION_CONTENTS = {
+  100: { item: 200, player: 1, flags: 1 },
+  101: { item: 201, player: 1, flags: 0 },
+  102: { item: 202, player: 1, flags: 1 },
+  300: { item: 400, player: 2, flags: 1 },
+  301: { item: 400, player: 2, flags: 0 },
+};
+
+const HINT_COST_POINTS = 1;
 
 /**
  * Archipelago 0.6.8+: missing `games` is treated as an empty set and the
@@ -79,32 +93,9 @@ function dataPackageReply(requestedGames) {
   };
 }
 
-/** Matches Archipelago `Retrieved`: `keys` is a dict of requested key → value. */
-function retrievedReply(requestedKeys) {
-  const keys = {};
-  if (requestedKeys.includes("_read_hints_0_1")) {
-    keys["_read_hints_0_1"] = [
-      {
-        receiving_player: 1,
-        finding_player: 1,
-        location: 100,
-        item: 200,
-        found: 0,
-        item_flags: 1,
-        status: 30,
-      },
-      {
-        receiving_player: 1,
-        finding_player: 1,
-        location: 101,
-        item: 201,
-        found: true,
-        status: 0,
-      },
-    ];
-  }
-  if (requestedKeys.includes("_read_hints_0_2")) {
-    keys["_read_hints_0_2"] = [
+function initialHintsForSlot(slot) {
+  if (slot === 2) {
+    return [
       {
         receiving_player: 2,
         finding_player: 2,
@@ -115,6 +106,71 @@ function retrievedReply(requestedKeys) {
         status: 20,
       },
     ];
+  }
+  return [
+    {
+      receiving_player: 1,
+      finding_player: 1,
+      location: 100,
+      item: 200,
+      found: 0,
+      item_flags: 1,
+      status: 30,
+    },
+    {
+      receiving_player: 1,
+      finding_player: 1,
+      location: 101,
+      item: 201,
+      found: true,
+      status: 0,
+    },
+  ];
+}
+
+function commandResult(text) {
+  return {
+    cmd: "PrintJSON",
+    type: "CommandResult",
+    data: [{ text }],
+  };
+}
+
+function hintPrint(hint) {
+  return {
+    cmd: "PrintJSON",
+    type: "Hint",
+    receiving: hint.receiving_player,
+    item: {
+      item: hint.item,
+      location: hint.location,
+      player: hint.finding_player,
+      flags: hint.item_flags ?? 0,
+    },
+    found: Boolean(hint.found),
+    data: [{ text: "[Hint]: item hinted." }],
+  };
+}
+
+function hintsStorageKey(slot) {
+  return `_read_hints_0_${slot}`;
+}
+
+/** Matches Archipelago `Retrieved`: `keys` is a dict of requested key → value. */
+function retrievedReply(requestedKeys, session) {
+  const keys = {};
+  if (session) {
+    const hk = hintsStorageKey(session.slot);
+    if (requestedKeys.includes(hk)) {
+      keys[hk] = session.hints;
+    }
+  } else {
+    if (requestedKeys.includes("_read_hints_0_1")) {
+      keys["_read_hints_0_1"] = initialHintsForSlot(1);
+    }
+    if (requestedKeys.includes("_read_hints_0_2")) {
+      keys["_read_hints_0_2"] = initialHintsForSlot(2);
+    }
   }
   if (requestedKeys.includes(`_read_location_name_groups_${GAME_A}`)) {
     keys[`_read_location_name_groups_${GAME_A}`] = {
@@ -130,8 +186,117 @@ function retrievedReply(requestedKeys) {
   return { cmd: "Retrieved", keys };
 }
 
+function findHint(session, location) {
+  return session.hints.find((h) => h.location === location && h.finding_player === session.slot);
+}
+
+function addHint(session, hint) {
+  if (findHint(session, hint.location)) return false;
+  session.hints.push(hint);
+  return true;
+}
+
+function handleHintItem(session, itemName) {
+  const game = session.slot === 2 ? GAME_B : GAME_A;
+  const itemId = ALL_GAME_PACKAGES[game].item_name_to_id[itemName];
+  if (itemId === undefined) {
+    return [commandResult(`No item named "${itemName}" was found.`)];
+  }
+  if (itemName === "E2E Locked Relic") {
+    return [
+      commandResult(
+        `Nothing found for recognized item name "${itemName}". Item appears to not exist in this multiworld.`,
+      ),
+    ];
+  }
+
+  const existing = session.hints.filter((h) => h.item === itemId && h.receiving_player === session.slot);
+  const placement = Object.entries(LOCATION_CONTENTS).find(
+    ([, contents]) => contents.item === itemId && contents.player === session.slot,
+  );
+  if (!placement) {
+    return [
+      commandResult(
+        `Nothing found for recognized item name "${itemName}". Item appears to not exist in this multiworld.`,
+      ),
+    ];
+  }
+  const location = Number(placement[0]);
+  const already = existing.find((h) => h.location === location);
+  if (already) {
+    return [hintPrint(already), commandResult("Hint was previously used, no points deducted.")];
+  }
+  if (session.hintPoints < HINT_COST_POINTS) {
+    return [
+      commandResult(
+        `You can't afford the hint. You have ${session.hintPoints} points and need at least ${HINT_COST_POINTS}.`,
+      ),
+    ];
+  }
+  const hint = {
+    receiving_player: session.slot,
+    finding_player: session.slot,
+    location,
+    item: itemId,
+    found: false,
+    item_flags: placement[1].flags,
+    status: 30,
+  };
+  addHint(session, hint);
+  session.hintPoints -= HINT_COST_POINTS;
+  return [
+    hintPrint(hint),
+    { cmd: "RoomUpdate", hint_points: session.hintPoints },
+    {
+      cmd: "SetReply",
+      key: `hints_0_${session.slot}`,
+      value: session.hints,
+    },
+  ];
+}
+
+function handleCreateHints(session, packet) {
+  const locations = Array.isArray(packet.locations) ? packet.locations : [];
+  if (locations.length === 0) {
+    return [
+      {
+        cmd: "InvalidPacket",
+        type: "arguments",
+        text: "CreateHints: No locations specified.",
+        original_cmd: "CreateHints",
+      },
+    ];
+  }
+  const created = [];
+  for (const location of locations) {
+    const contents = LOCATION_CONTENTS[location];
+    if (!contents) continue;
+    const hint = {
+      receiving_player: contents.player,
+      finding_player: session.slot,
+      location,
+      item: contents.item,
+      found: false,
+      item_flags: contents.flags,
+      status: 0,
+    };
+    if (addHint(session, hint)) created.push(hint);
+  }
+  if (created.length === 0) return [];
+  return [
+    ...created.map(hintPrint),
+    {
+      cmd: "SetReply",
+      key: `hints_0_${session.slot}`,
+      value: session.hints,
+    },
+  ];
+}
+
 wss.on("connection", (socket) => {
   socket.send(JSON.stringify(roomInfoPacket));
+  /** @type {{ slot: number, hints: object[], hintPoints: number } | null} */
+  let session = null;
 
   socket.on("message", (raw) => {
     try {
@@ -142,11 +307,32 @@ wss.on("connection", (socket) => {
       let connectJustHandled = false;
       for (const p of data) {
         if (!p || typeof p !== "object") continue;
+        if (p.cmd === "LocationChecks") {
+          reply.push({
+            cmd: "InvalidPacket",
+            type: "cmd",
+            text: "Trackers can't register new Location Checks",
+            original_cmd: "LocationChecks",
+          });
+          continue;
+        }
+        if (p.cmd === "StatusUpdate" && p.status === 30) {
+          reply.push({
+            cmd: "InvalidPacket",
+            type: "cmd",
+            text: "Trackers can't register Goal Complete",
+            original_cmd: "StatusUpdate",
+          });
+          continue;
+        }
         if (p.cmd === "Connect") {
           connectJustHandled = true;
-          const name = typeof p.name === "string" ? p.name : "Player";
           const slot = p.game === GAME_B ? 2 : 1;
-          const game = slot === 2 ? GAME_B : GAME_A;
+          session = {
+            slot,
+            hints: initialHintsForSlot(slot),
+            hintPoints: 3,
+          };
           const missing_locations = slot === 2 ? [300] : [100, 102];
           const checked_locations = slot === 2 ? [301] : [101];
           reply.push({
@@ -186,18 +372,39 @@ wss.on("connection", (socket) => {
           reply.push(dataPackageReply(p.games));
         }
         if (p.cmd === "Get" && Array.isArray(p.keys)) {
-          reply.push(retrievedReply(p.keys));
+          reply.push(retrievedReply(p.keys, session));
         }
         if (p.cmd === "LocationScouts" && Array.isArray(p.locations)) {
           reply.push({
             cmd: "LocationInfo",
-            locations: p.locations.map((locId) => ({
-              item: 200,
-              location: locId,
-              player: 1,
-              flags: 1,
-            })),
+            locations: p.locations.map((locId) => {
+              const contents = LOCATION_CONTENTS[locId] ?? { item: 200, player: 1, flags: 1 };
+              return {
+                item: contents.item,
+                location: locId,
+                player: contents.player,
+                flags: contents.flags,
+              };
+            }),
           });
+        }
+        if (session && p.cmd === "Say" && typeof p.text === "string") {
+          const text = p.text.trim();
+          if (text === "!hint" || text.startsWith("!hint ")) {
+            const itemName = text === "!hint" ? "" : text.slice("!hint ".length).trim();
+            if (!itemName) {
+              reply.push(
+                commandResult(
+                  `A hint costs ${HINT_COST_POINTS} points. You have ${session.hintPoints} points.`,
+                ),
+              );
+            } else {
+              reply.push(...handleHintItem(session, itemName));
+            }
+          }
+        }
+        if (session && p.cmd === "CreateHints") {
+          reply.push(...handleCreateHints(session, p));
         }
       }
 

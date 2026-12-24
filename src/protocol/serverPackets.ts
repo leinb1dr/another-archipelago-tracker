@@ -169,6 +169,44 @@ export function buildLocationScoutsPacket(args: {
   };
 }
 
+/** Client → server: https://github.com/ArchipelagoMW/Archipelago/blob/main/docs/network%20protocol.md#createhints */
+export interface CreateHintsPacket {
+  cmd: "CreateHints";
+  locations: number[];
+  /** Slot whose locations are being hinted. Defaults to the requesting slot. */
+  player?: number;
+  status?: number;
+}
+
+/** Client → server: https://github.com/ArchipelagoMW/Archipelago/blob/main/docs/network%20protocol.md#say */
+export interface SayPacket {
+  cmd: "Say";
+  text: string;
+}
+
+export function buildCreateHintsPacket(args: {
+  locations: number[];
+  player?: number;
+  status?: number;
+}): CreateHintsPacket {
+  const packet: CreateHintsPacket = {
+    cmd: "CreateHints",
+    locations: args.locations,
+  };
+  if (args.player !== undefined) packet.player = args.player;
+  if (args.status !== undefined) packet.status = args.status;
+  return packet;
+}
+
+export function buildSayPacket(text: string): SayPacket {
+  return { cmd: "Say", text };
+}
+
+/** Documented server command: `!hint <item name>` requests a hint for that item. */
+export function hintItemSayText(itemName: string): string {
+  return `!hint ${itemName}`;
+}
+
 export function readHintsStorageKey(team: number, slot: number): string {
   return `_read_hints_${team}_${slot}`;
 }

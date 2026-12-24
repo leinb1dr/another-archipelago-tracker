@@ -71,7 +71,7 @@ test.describe("connection", () => {
         cachedAt: expect.any(Number),
         summary: expect.objectContaining({
           locationCount: 5,
-          itemCount: 3,
+          itemCount: 5,
           loadedGameCount: 2,
           requestedGameCount: 2,
         }),
