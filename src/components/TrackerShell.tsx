@@ -9,6 +9,7 @@ import { useNotifyNewCheckedLocations } from "../tracker/useNotifyNewCheckedLoca
 import { useTrackerSession } from "../tracker/useTrackerSession";
 import { ChecksView } from "./tracker/ChecksView";
 import { HintsView } from "./tracker/HintsView";
+import { ItemsView } from "./tracker/ItemsView";
 import { OverallStatusView } from "./tracker/OverallStatusView";
 
 export type TrackerShellProps = {
@@ -70,6 +71,7 @@ export function TrackerShell({
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab label="Status" />
         <Tab label="Checks" />
+        <Tab label="Items" />
         <Tab label="Hints" />
       </Tabs>
       {!tracker ? (
@@ -87,6 +89,9 @@ export function TrackerShell({
             />
           ) : null}
           {tab === 2 ? (
+            <ItemsView room={room} socket={socket} slotSession={slotSession} tracker={tracker} />
+          ) : null}
+          {tab === 3 ? (
             <HintsView
               socket={socket}
               slotSession={slotSession}
