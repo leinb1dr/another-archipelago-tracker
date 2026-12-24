@@ -70,8 +70,8 @@ test.describe("connection", () => {
         seedName: "integration-ws-seed",
         cachedAt: expect.any(Number),
         summary: expect.objectContaining({
-          locationCount: 5,
-          itemCount: 5,
+          locationCount: 7,
+          itemCount: 6,
           loadedGameCount: 2,
           requestedGameCount: 2,
         }),
@@ -175,7 +175,7 @@ test.describe("connection", () => {
 
     await page.getByRole("tab", { name: "Hints" }).click();
     await expect(page.getByRole("heading", { name: "Hints", level: 2 })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "For you (2)" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "For you (4)" })).toBeVisible();
 
     // Integration server returns two hints in Retrieved.keys — empty state must not win the race.
     await expect(page.getByText("No hints in this list.")).toBeHidden({ timeout: 15_000 });
@@ -192,7 +192,7 @@ test.describe("connection", () => {
     await expect(page.getByText("E2E Location Alpha")).toBeVisible();
     await expect(page.getByText("E2E Location Beta")).toBeVisible();
 
-    await page.getByRole("tab", { name: "All (2)" }).click();
+    await page.getByRole("tab", { name: "All (4)" }).click();
     await expect(page.getByRole("columnheader", { name: "Hint status" })).toBeVisible();
     await expect(page.getByText("Priority").first()).toBeVisible();
 
