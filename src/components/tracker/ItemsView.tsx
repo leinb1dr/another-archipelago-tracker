@@ -19,6 +19,7 @@ import type { RoomInfo } from "../../protocol/roomInfo";
 import {
   formatKnownCheckLabel,
   listSignedInGameItems,
+  shouldOfferItemHintRequest,
   type GameItemRow,
 } from "../../tracker/gameItems";
 import { hintCostPoints, planHintRequest } from "../../tracker/hintRequest";
@@ -197,69 +198,74 @@ export function ItemsView({ room, socket, slotSession, tracker }: ItemsViewProps
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filtered.map((row) => (
-                  <TableRow
-                    key={row.itemId}
-                    hover
-                    onClick={() => requestHint(row)}
-                    sx={{ cursor: "pointer" }}
-                  >
-                    <TableCell>
-                      <Typography variant="body2">{row.name}</Typography>
-                    </TableCell>
-                    <TableCell>
-                      {row.knownChecks.length === 0 ? (
-                        <Typography variant="body2" color="text.secondary">
-                          Unknown
-                        </Typography>
-                      ) : (
-                        <Stack spacing={0.5}>
-                          {row.knownChecks.map((check) => (
-                            <Stack
-                              key={`${check.findingPlayer}:${check.locationId}`}
-                              direction="row"
-                              spacing={0.5}
-                              sx={{ alignItems: "center", flexWrap: "wrap" }}
-                            >
-                              <Typography variant="body2">
-                                {formatKnownCheckLabel({
-                                  check,
-                                  mapsByGame: tracker.mapsByGame,
-                                  slotGames: tracker.slotGames,
-                                  sessionGame: slotSession.game,
-                                })}
-                              </Typography>
-                              {check.findingPlayer !== tracker.slot ? (
-                                <Typography variant="caption" color="text.secondary">
-                                  {playerAlias(tracker.players, check.findingPlayer)}
+                {filtered.map((row) => {
+                  const offerHint = shouldOfferItemHintRequest(row.knownChecks);
+                  return (
+                    <TableRow
+                      key={row.itemId}
+                      hover={offerHint}
+                      onClick={offerHint ? () => requestHint(row) : undefined}
+                      sx={{ cursor: offerHint ? "pointer" : "default" }}
+                    >
+                      <TableCell>
+                        <Typography variant="body2">{row.name}</Typography>
+                      </TableCell>
+                      <TableCell>
+                        {row.knownChecks.length === 0 ? (
+                          <Typography variant="body2" color="text.secondary">
+                            Unknown
+                          </Typography>
+                        ) : (
+                          <Stack spacing={0.5}>
+                            {row.knownChecks.map((check) => (
+                              <Stack
+                                key={`${check.findingPlayer}:${check.locationId}`}
+                                direction="row"
+                                spacing={0.5}
+                                sx={{ alignItems: "center", flexWrap: "wrap" }}
+                              >
+                                <Typography variant="body2">
+                                  {formatKnownCheckLabel({
+                                    check,
+                                    mapsByGame: tracker.mapsByGame,
+                                    slotGames: tracker.slotGames,
+                                    sessionGame: slotSession.game,
+                                  })}
                                 </Typography>
-                              ) : null}
-                              {check.found ? (
-                                <Chip size="small" label="Found" color="success" variant="outlined" />
-                              ) : (
-                                <Chip size="small" label="Open" variant="outlined" />
-                              )}
-                            </Stack>
-                          ))}
-                        </Stack>
-                      )}
-                    </TableCell>
-                    <TableCell align="right">
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        disabled={busyItemId !== null}
-                        aria-label={`Request hint for ${row.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          requestHint(row);
-                        }}
-                      >
-                        {busyItemId === row.itemId ? "Requesting…" : "Request hint"}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                                {check.findingPlayer !== tracker.slot ? (
+                                  <Typography variant="caption" color="text.secondary">
+                                    {playerAlias(tracker.players, check.findingPlayer)}
+                                  </Typography>
+                                ) : null}
+                                {check.found ? (
+                                  <Chip size="small" label="Found" color="success" variant="outlined" />
+                                ) : (
+                                  <Chip size="small" label="Open" variant="outlined" />
+                                )}
+                              </Stack>
+                            ))}
+                          </Stack>
+                        )}
+                      </TableCell>
+                      <TableCell align="right">
+                        {offerHint ? (
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            disabled={busyItemId !== null}
+                            aria-label={`Request hint for ${row.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              requestHint(row);
+                            }}
+                          >
+                            {busyItemId === row.itemId ? "Requesting…" : "Request hint"}
+                          </Button>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}

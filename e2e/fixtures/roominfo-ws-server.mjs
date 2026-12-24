@@ -45,12 +45,15 @@ const ALL_GAME_PACKAGES = {
       "E2E Location Alpha": 100,
       "E2E Location Beta": 101,
       "E2E Scout Target": 102,
+      "E2E Location Gamma": 103,
+      "E2E Location Delta": 104,
     },
     item_name_to_id: {
       "E2E Item": 200,
       "Shared Trinket": 201,
       "E2E Mystery Relic": 202,
       "E2E Locked Relic": 203,
+      "E2E Heart Piece": 204,
     },
   },
   [GAME_B]: {
@@ -69,6 +72,8 @@ const LOCATION_CONTENTS = {
   100: { item: 200, player: 1, flags: 1 },
   101: { item: 201, player: 1, flags: 0 },
   102: { item: 202, player: 1, flags: 1 },
+  103: { item: 204, player: 1, flags: 0 },
+  104: { item: 204, player: 1, flags: 0 },
   300: { item: 400, player: 2, flags: 1 },
   301: { item: 400, player: 2, flags: 0 },
 };
@@ -123,6 +128,22 @@ function initialHintsForSlot(slot) {
       location: 101,
       item: 201,
       found: true,
+      status: 0,
+    },
+    {
+      receiving_player: 1,
+      finding_player: 1,
+      location: 103,
+      item: 204,
+      found: true,
+      status: 0,
+    },
+    {
+      receiving_player: 1,
+      finding_player: 1,
+      location: 104,
+      item: 204,
+      found: false,
       status: 0,
     },
   ];
@@ -211,17 +232,29 @@ function handleHintItem(session, itemName) {
   }
 
   const existing = session.hints.filter((h) => h.item === itemId && h.receiving_player === session.slot);
-  const placement = Object.entries(LOCATION_CONTENTS).find(
+  const placements = Object.entries(LOCATION_CONTENTS).filter(
     ([, contents]) => contents.item === itemId && contents.player === session.slot,
   );
-  if (!placement) {
+  if (placements.length === 0) {
     return [
       commandResult(
         `Nothing found for recognized item name "${itemName}". Item appears to not exist in this multiworld.`,
       ),
     ];
   }
-  const location = Number(placement[0]);
+  const unfoundPlacement = placements.find(([locationRaw]) => {
+    const location = Number(locationRaw);
+    const hinted = existing.find((h) => h.location === location);
+    return !hinted?.found;
+  });
+  if (!unfoundPlacement) {
+    return [
+      commandResult(
+        `Nothing found for recognized item name "${itemName}". Item appears to not exist in this multiworld.`,
+      ),
+    ];
+  }
+  const location = Number(unfoundPlacement[0]);
   const already = existing.find((h) => h.location === location);
   if (already) {
     return [hintPrint(already), commandResult("Hint was previously used, no points deducted.")];
@@ -239,7 +272,7 @@ function handleHintItem(session, itemName) {
     location,
     item: itemId,
     found: false,
-    item_flags: placement[1].flags,
+    item_flags: unfoundPlacement[1].flags,
     status: 30,
   };
   addHint(session, hint);

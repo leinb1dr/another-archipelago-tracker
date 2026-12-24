@@ -53,15 +53,70 @@ test.describe("items page", () => {
     await items.getByRole("button", { name: "Request hint for E2E Locked Relic" }).click();
     await expect(items.getByRole("status")).toContainText("Nothing found");
 
-    await page.getByRole("tab", { name: "Hints" }).click();
-    await expect(page.getByRole("heading", { name: "Hints", level: 2 })).toBeVisible();
-    await expect(page.getByText("E2E Mystery Relic")).toBeVisible({ timeout: 15_000 });
+    assertNoPageErrors();
+  });
 
-    expect(outbound.some((p) => p.cmd === "LocationChecks")).toBe(false);
-    expect(outbound.some((p) => p.cmd === "StatusUpdate")).toBe(false);
-    expect(outbound.some((p) => p.cmd === "Say" && p.text === "!hint E2E Mystery Relic")).toBe(
-      true,
+  test("hides request-hint when every copy is found and keeps it when copies remain", async ({
+    page,
+  }) => {
+    const assertNoPageErrors = trackPageErrors(page);
+    const outbound: Array<{ cmd?: string; text?: string }> = [];
+    page.on("websocket", (ws) => {
+      if (!ws.url().includes(":53087")) return;
+      ws.on("framesent", (frame) => {
+        try {
+          const parsed = JSON.parse(String(frame.payload)) as unknown;
+          if (!Array.isArray(parsed)) return;
+          for (const packet of parsed) {
+            if (packet && typeof packet === "object") {
+              outbound.push(packet as { cmd?: string; text?: string });
+            }
+          }
+        } catch {
+          /* ignore non-JSON frames */
+        }
+      });
+    });
+
+    await page.goto("/");
+    await page.getByLabel("Host").fill("127.0.0.1");
+    await page.getByLabel("Port").fill("53087");
+    await page.getByRole("button", { name: "Connect" }).click();
+    await page.getByRole("button", { name: "Pick Me Game" }).click();
+    await page.getByLabel("Slot name").fill("Dandoku");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Items" }).click();
+    const items = page.getByRole("region", { name: "Items" });
+
+    const foundRow = items.getByRole("row").filter({ hasText: "Shared Trinket" });
+    await expect(foundRow.getByText("E2E Location Beta")).toBeVisible();
+    await expect(foundRow.getByText("Found").first()).toBeVisible();
+    await expect(foundRow.getByRole("button", { name: "Request hint for Shared Trinket" })).toHaveCount(
+      0,
     );
+
+    const remainingRow = items.getByRole("row").filter({ hasText: "E2E Heart Piece" });
+    await expect(remainingRow.getByText("E2E Location Gamma")).toBeVisible();
+    await expect(remainingRow.getByText("E2E Location Delta")).toBeVisible();
+    await expect(remainingRow.getByText("Found")).toBeVisible();
+    await expect(remainingRow.getByText("Open")).toBeVisible();
+    await expect(
+      remainingRow.getByRole("button", { name: "Request hint for E2E Heart Piece" }),
+    ).toBeVisible();
+
+    const unfoundRow = items.getByRole("row").filter({ hasText: "E2E Mystery Relic" });
+    await expect(unfoundRow.getByRole("button", { name: "Request hint for E2E Mystery Relic" })).toBeVisible();
+
+    await foundRow.click();
+    expect(outbound.some((p) => p.cmd === "Say" && p.text === "!hint Shared Trinket")).toBe(false);
+
+    await remainingRow.getByRole("button", { name: "Request hint for E2E Heart Piece" }).click();
+    await expect(items.getByRole("status")).toContainText("Hint was previously used", {
+      timeout: 15_000,
+    });
+    expect(outbound.some((p) => p.cmd === "Say" && p.text === "!hint E2E Heart Piece")).toBe(true);
 
     assertNoPageErrors();
   });

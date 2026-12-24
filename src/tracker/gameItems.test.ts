@@ -4,6 +4,7 @@ import {
   formatKnownCheckLabel,
   knownChecksForItem,
   listSignedInGameItems,
+  shouldOfferItemHintRequest,
 } from "./gameItems";
 import type { ReceivedItemRecord } from "./packetHandlers";
 
@@ -114,6 +115,40 @@ describe("listSignedInGameItems", () => {
         checkedLocationIds: [],
       }),
     ).toEqual([]);
+  });
+});
+
+describe("shouldOfferItemHintRequest", () => {
+  it("offers a hint when the item has not been found", () => {
+    expect(shouldOfferItemHintRequest([])).toBe(true);
+    expect(
+      shouldOfferItemHintRequest([
+        { locationId: 100, findingPlayer: 1, found: false, source: "hint" },
+      ]),
+    ).toBe(true);
+  });
+
+  it("hides a hint when every known copy is found", () => {
+    expect(
+      shouldOfferItemHintRequest([
+        { locationId: 101, findingPlayer: 1, found: true, source: "hint" },
+      ]),
+    ).toBe(false);
+    expect(
+      shouldOfferItemHintRequest([
+        { locationId: 101, findingPlayer: 1, found: true, source: "received" },
+        { locationId: 100, findingPlayer: 1, found: true, source: "received" },
+      ]),
+    ).toBe(false);
+  });
+
+  it("keeps a hint when some copies are found and others are still unfound", () => {
+    expect(
+      shouldOfferItemHintRequest([
+        { locationId: 103, findingPlayer: 1, found: true, source: "hint" },
+        { locationId: 104, findingPlayer: 1, found: false, source: "hint" },
+      ]),
+    ).toBe(true);
   });
 });
 

@@ -20,6 +20,16 @@ export type GameItemRow = {
   knownChecks: KnownItemCheck[];
 };
 
+/**
+ * Offer a hint request unless every known copy of the item is already found.
+ * Unfound items, unknown placements, and items with remaining unfound copies stay hintable.
+ */
+export function shouldOfferItemHintRequest(knownChecks: KnownItemCheck[]): boolean {
+  const foundCount = knownChecks.filter((check) => check.found).length;
+  if (foundCount === 0) return true;
+  return knownChecks.some((check) => !check.found);
+}
+
 function checkKey(locationId: number, findingPlayer: number): string {
   return `${findingPlayer}:${locationId}`;
 }
