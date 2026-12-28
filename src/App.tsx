@@ -21,6 +21,7 @@ import {
   CONNECTION_FAILED_MESSAGE,
   connectAndAwaitRoomInfo,
 } from "./connection/connectArchipelago";
+import { leaveRoomSession } from "./connection/leaveRoomSession";
 import {
   connectSlotSession,
   type MultiSlotCredentials,
@@ -233,6 +234,27 @@ function App() {
     void runConnect(host, port, connectionName);
   }, [host, port, connectionName, runConnect]);
 
+  const leaveCurrentRoom = useCallback(() => {
+    leaveRoomSession({
+      roomSocket,
+      slotSessions,
+      host,
+      port,
+      seedName: room?.seed_name ?? null,
+    });
+    setSessionDialogOpen(false);
+    setShowRoomInfo(false);
+    setSlotConnectBusy(false);
+    setSlotConnectError(null);
+    setActiveSlotKey(null);
+    setSlotSessions([]);
+    setRoom(null);
+    setRoomSocket(null);
+    setSessionHandshakeRaw(null);
+    setConnectionColors(loadSlotConnectionColors());
+    setSnackbarMessage(`Disconnected from ${host}:${port}.`);
+  }, [roomSocket, slotSessions, host, port, room]);
+
   const performSlotLogout = useCallback(() => {
     if (!activeSlotEntry) return;
     setSessionDialogOpen(false);
@@ -342,7 +364,7 @@ function App() {
       }}
     >
       <AppBar position="static" elevation={1}>
-        <Toolbar>
+        <Toolbar sx={{ flexWrap: "wrap", gap: 1, py: 1 }}>
           <Stack
             direction="row"
             spacing={1.5}
@@ -371,19 +393,38 @@ function App() {
               </Typography>
             ) : null}
           </Stack>
-          <Box sx={{ flexGrow: 1 }} />
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
+          <Box sx={{ flexGrow: 1, display: { xs: "none", sm: "block" } }} />
+          <Stack
+            direction="row"
+            spacing={1}
+            useFlexGap
+            sx={{
+              alignItems: "center",
+              flexWrap: "wrap",
+              justifyContent: { xs: "flex-start", sm: "flex-end" },
+              flex: { xs: "1 1 100%", sm: "0 1 auto" },
+              minWidth: 0,
+              maxWidth: "100%",
+            }}
+          >
             {activeSlotEntry ? (
               <Stack
                 direction="row"
                 spacing={1}
-                sx={{ alignItems: "center", maxWidth: "min(100%, 560px)", minWidth: 0 }}
+                useFlexGap
+                sx={{
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  width: { xs: "100%", sm: "auto" },
+                  maxWidth: "100%",
+                  minWidth: 0,
+                }}
               >
                 <FormControl
                   size="small"
                   sx={{
-                    minWidth: { xs: 140, sm: 200 },
-                    maxWidth: { xs: 200, sm: 280 },
+                    minWidth: { xs: 120, sm: 200 },
+                    maxWidth: { xs: 168, sm: 280 },
                     flexShrink: 1,
                     "& .MuiOutlinedInput-root": {
                       color: "inherit",
@@ -528,6 +569,20 @@ function App() {
                 Log out
               </Button>
               </Stack>
+            ) : null}
+            {roomSocket ? (
+              <Button
+                color="inherit"
+                size="small"
+                variant="outlined"
+                onClick={leaveCurrentRoom}
+                sx={{
+                  borderColor: appBarOutline,
+                  flexShrink: 0,
+                }}
+              >
+                Disconnect
+              </Button>
             ) : null}
             <OptionsMenu />
           </Stack>

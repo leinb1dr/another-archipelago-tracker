@@ -227,6 +227,96 @@ test.describe("connection", () => {
     assertNoPageErrors();
   });
 
+  test("disconnect returns to the main screen and allows connecting again", async ({ page }) => {
+    const assertNoPageErrors = trackPageErrors(page);
+    const sockets: Array<{ url: string; closed: boolean }> = [];
+    page.on("websocket", (ws) => {
+      if (!ws.url().includes(":53087")) return;
+      const record = { url: ws.url(), closed: false };
+      sockets.push(record);
+      ws.on("close", () => {
+        record.closed = true;
+      });
+    });
+
+    await page.goto("/");
+    await page.getByLabel("Host").fill("127.0.0.1");
+    await page.getByLabel("Port").fill("53087");
+    await page.getByRole("button", { name: "Connect" }).click();
+
+    await page.getByRole("button", { name: "Pick Me Game" }).click();
+    await page.getByLabel("Slot name").fill("Dandoku");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: "Disconnect" })).toBeVisible();
+
+    await page.getByRole("banner").getByRole("button", { name: "Disconnect" }).click();
+    await expect(page.getByText("Disconnected from 127.0.0.1:53087.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Host" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Port" })).toBeVisible();
+    const connectFormButton = page.locator('form button[type="submit"]');
+    await expect(connectFormButton).toBeVisible();
+    await expect(connectFormButton).toHaveText("Connect");
+    await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("button", { name: "Disconnect" })).toHaveCount(0);
+    await expect(page.getByRole("banner")).not.toContainText("127.0.0.1:53087");
+
+    await expect.poll(() => sockets.length).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => sockets.every((socket) => socket.closed)).toBe(true);
+
+    await connectFormButton.click();
+    await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("127.0.0.1:53087");
+
+    await page.getByRole("button", { name: "Second Quest", exact: true }).click();
+    await page.getByLabel("Slot name").fill("Ranger");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByText("Connected as Ranger.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: /Active slot/i })).toContainText("Ranger");
+
+    assertNoPageErrors();
+  });
+
+  test("disconnect stays on screen after sign-in on a narrow viewport", async ({ page }) => {
+    const assertNoPageErrors = trackPageErrors(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.getByLabel("Host").fill("127.0.0.1");
+    await page.getByLabel("Port").fill("53087");
+    await page.getByRole("button", { name: "Connect" }).click();
+    await page.getByRole("button", { name: "Pick Me Game" }).click();
+    await page.getByLabel("Slot name").fill("Dandoku");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
+
+    const disconnect = page.getByRole("banner").getByRole("button", { name: "Disconnect" });
+    await expect(disconnect).toBeVisible();
+    await expect(disconnect).toBeInViewport();
+    await disconnect.click();
+    await expect(page.getByRole("textbox", { name: "Host" })).toBeVisible();
+    await expect(page.locator('form button[type="submit"]')).toBeVisible();
+
+    assertNoPageErrors();
+  });
+
+  test("disconnect from room info returns to the connection form", async ({ page }) => {
+    const assertNoPageErrors = trackPageErrors(page);
+    await page.goto("/");
+    await page.getByLabel("Host").fill("127.0.0.1");
+    await page.getByLabel("Port").fill("53087");
+    await page.getByRole("button", { name: "Connect" }).click();
+    await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toBeVisible();
+
+    await page.getByRole("banner").getByRole("button", { name: "Disconnect" }).click();
+    await expect(page.getByRole("textbox", { name: "Host" })).toBeVisible();
+    await expect(page.locator('form button[type="submit"]')).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toHaveCount(0);
+
+    assertNoPageErrors();
+  });
+
   test("slot logout removes only active slot session", async ({ page }) => {
     const assertNoPageErrors = trackPageErrors(page);
     await page.goto("/");
