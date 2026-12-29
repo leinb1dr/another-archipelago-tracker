@@ -46,38 +46,6 @@ function DetailItem({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function RoomTrackingOverview() {
-  return (
-    <Box
-      component="section"
-      aria-label="Room tracking"
-      sx={{
-        p: 2,
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 1,
-        bgcolor: "background.paper",
-      }}
-    >
-      <Stack spacing={1.5}>
-        <Typography variant="h6" component="h3">
-          Completed checks
-        </Typography>
-        <LinearProgress
-          variant="determinate"
-          value={0}
-          aria-label="Completed checks progress"
-          aria-valuetext="Sign in to load completed checks"
-          sx={{ height: 8, borderRadius: 999 }}
-        />
-        <Typography variant="caption" color="text.secondary">
-          Sign in to load progress.
-        </Typography>
-      </Stack>
-    </Box>
-  );
-}
-
 export type RoomInfoViewProps = {
   room: RoomInfo;
   reconnecting?: boolean;
@@ -197,16 +165,10 @@ export function RoomInfoView({
       <CardContent>
         <Stack spacing={2}>
           {panelSections.map((section, index) => {
-            const showDivider =
-              (compact && section === "games" && index > 0) ||
-              (!compact && section === "previousSessions");
-            if (section === "completedChecks") {
-              return <RoomTrackingOverview key={section} />;
-            }
             if (section === "games") {
               return (
                 <Stack key={section} spacing={2}>
-                  {showDivider ? <Divider /> : null}
+                  {index > 0 ? <Divider /> : null}
                   <Stack spacing={1}>
                     <Stack spacing={0.25}>
                       <Typography variant="h6" component="h3">
@@ -247,7 +209,6 @@ export function RoomInfoView({
             if (section === "previousSessions") {
               return (
                 <Stack key={section} spacing={2}>
-                  {showDivider ? <Divider /> : null}
                   <Stack spacing={0.25}>
                     <Typography variant="h6" component="h3">
                       Previous sessions ({savedForThisServer.length})

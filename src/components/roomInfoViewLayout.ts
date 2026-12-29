@@ -1,30 +1,20 @@
-export type RoomInfoPanelSection =
-  | "completedChecks"
-  | "previousSessions"
-  | "games"
-  | "serverDetails";
+export type RoomInfoPanelSection = "previousSessions" | "games" | "serverDetails";
 
 /**
  * Section order for the room / add-slot panel.
- * The compact add-slot side menu puts Previous sessions first and omits Completed checks.
+ * Previous sessions come first, then Games. The full Choose a game panel also shows server details.
  */
 export function roomInfoPanelSections(options: {
   compact: boolean;
   hasPreviousSessions: boolean;
 }): RoomInfoPanelSection[] {
   const sections: RoomInfoPanelSection[] = [];
-  if (options.compact) {
-    if (options.hasPreviousSessions) {
-      sections.push("previousSessions");
-    }
-    sections.push("games");
-    return sections;
-  }
-
-  sections.push("completedChecks", "games");
   if (options.hasPreviousSessions) {
     sections.push("previousSessions");
   }
-  sections.push("serverDetails");
+  sections.push("games");
+  if (!options.compact) {
+    sections.push("serverDetails");
+  }
   return sections;
 }
