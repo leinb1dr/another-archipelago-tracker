@@ -12,21 +12,18 @@ import {
 import type { PrintJsonPacket } from "../protocol/serverPackets";
 import { sendArchipelagoPacket } from "../connection/sendArchipelagoPacket";
 import {
-  initTrackerState,
-  processUnknownPacket,
-  type TrackerRuntimeState,
-} from "./packetHandlers";
+  beginLastItemReceivedVisit,
+  lastItemReceivedStorageKey,
+  processTrackerPacket,
+} from "./lastItemReceived";
+import { initTrackerState, type TrackerRuntimeState } from "./packetHandlers";
 import {
   filterScoutedToValidLocations,
   loadScoutedLocations,
   saveScoutedLocations,
   scoutedLocationsStorageKey,
 } from "./scoutedLocationsStorage";
-import {
-  createReceivedItemsFirstSeenResolver,
-  receivedItemsLastSessionEndStorageKey,
-  saveLastSessionEndAt,
-} from "./receivedItemsFirstSeenStorage";
+import { createReceivedItemsFirstSeenResolver } from "./receivedItemsFirstSeenStorage";
 import type { ResolveReceivedItemsFirstSeen } from "./receivedItemsFirstSeenMerge";
 
 export function useTrackerSession(options: {
@@ -52,9 +49,11 @@ export function useTrackerSession(options: {
       resolveReceivedItemsFirstSeen: ResolveReceivedItemsFirstSeen | undefined,
     ) => {
       const connected = session.connected;
-      let next = initTrackerState(connected);
+      const storageKey = lastItemReceivedStorageKey(roomInfo.seed_name, connected.team, connected.slot);
+      let next = beginLastItemReceivedVisit(initTrackerState(connected), storageKey);
       for (const p of session.connectBatchRest ?? []) {
-        next = processUnknownPacket(next, p, session.game, {
+        next = processTrackerPacket(next, p, session.game, {
+          storageKey,
           resolveReceivedItemsFirstSeen,
         });
       }
@@ -131,7 +130,8 @@ export function useTrackerSession(options: {
         }
         setTracker((prev) => {
           if (!prev) return prev;
-          return processUnknownPacket(prev, p, slotSession.game, {
+          return processTrackerPacket(prev, p, slotSession.game, {
+            storageKey: lastItemReceivedStorageKey(room.seed_name, prev.team, prev.slot),
             resolveReceivedItemsFirstSeen,
           });
         });
@@ -157,18 +157,6 @@ export function useTrackerSession(options: {
   }, [socket, slotSession, room, bootstrapSession, resolveReceivedItemsFirstSeen]);
 
   trackerRef.current = tracker;
-
-  useEffect(() => {
-    if (!room || !slotSession) return;
-    const storageKey = receivedItemsLastSessionEndStorageKey(
-      room.seed_name,
-      slotSession.connected.team,
-      slotSession.connected.slot,
-    );
-    return () => {
-      saveLastSessionEndAt(storageKey, Date.now());
-    };
-  }, [room, slotSession]);
 
   useEffect(() => {
     if (!tracker || !slotSession || !room) return;

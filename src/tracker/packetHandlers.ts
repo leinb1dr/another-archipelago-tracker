@@ -18,6 +18,7 @@ import {
   locationNameGroupsStorageKey,
   readHintsStorageKey,
 } from "../protocol/serverPackets";
+import type { LastItemReceived } from "./lastItemReceived";
 import type { ResolveReceivedItemsFirstSeen } from "./receivedItemsFirstSeenMerge";
 
 export type { ResolveReceivedItemsFirstSeen };
@@ -84,6 +85,8 @@ export type TrackerRuntimeState = {
   players: NetworkPlayer[];
   /** Items queued for this slot (`ReceivedItems`), in server order. */
   receivedItems: ReceivedItemRecord[];
+  /** Last item received before this visit began; `null` on the first visit. */
+  lastItemReceivedAtVisitStart: LastItemReceived | null;
   /** Set when `ReceivedItems.index` does not match the expected next index. */
   receivedItemsSyncError: string | null;
   /** Location id → items revealed by `LocationInfo` (from LocationScouts). */
@@ -102,6 +105,7 @@ export function initTrackerState(connected: ConnectedPacket): TrackerRuntimeStat
     slot: connected.slot,
     players: connected.players ?? [],
     receivedItems: [],
+    lastItemReceivedAtVisitStart: null,
     receivedItemsSyncError: null,
     scoutedLocations: {},
   };
