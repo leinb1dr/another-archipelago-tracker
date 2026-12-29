@@ -78,7 +78,7 @@ export function TrackerShell({
         <LinearProgress />
       ) : (
         <>
-          {tab === 0 ? <OverallStatusView room={room} slotSession={slotSession} tracker={tracker} /> : null}
+          {tab === 0 ? <OverallStatusView slotSession={slotSession} tracker={tracker} /> : null}
           {tab === 1 ? (
             <ChecksView
               socket={socket}

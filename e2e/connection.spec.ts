@@ -50,20 +50,21 @@ test.describe("connection", () => {
 
     await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toBeVisible();
     await expect(page.getByRole("banner")).toContainText("127.0.0.1:53087");
-    const roomTracking = page.getByRole("region", { name: "Room tracking" });
-    await expect(roomTracking).toBeVisible();
-    await expect(roomTracking).toContainText("Completed checks");
-    await expect(roomTracking.getByRole("progressbar", { name: "Completed checks progress" })).toBeVisible();
-    await expect(roomTracking).toContainText("Sign in to load progress.");
-    await expect(roomTracking).not.toContainText("Data package loaded");
-    await expect(roomTracking).not.toContainText("Known checks");
-    await expect(roomTracking).not.toContainText("Known items");
-    await expect(roomTracking).not.toContainText("Data package games");
-    const cachedSummaries = await page.evaluate(() => {
-      const raw = localStorage.getItem("archipelago-tracker.roomProgressSummaries");
-      return raw ? (JSON.parse(raw) as unknown) : null;
+    const chooseGame = page.locator(".MuiCard-root").filter({
+      has: page.getByRole("heading", { name: "Choose a game", level: 2 }),
     });
-    expect(cachedSummaries).toEqual([
+    await expect(chooseGame.getByText("Completed checks")).toHaveCount(0);
+    await expect(chooseGame.getByRole("progressbar", { name: "Completed checks progress" })).toHaveCount(0);
+    await expect(chooseGame).not.toContainText("Data package loaded");
+    await expect(chooseGame).not.toContainText("Known checks");
+    await expect(chooseGame).not.toContainText("Known items");
+    await expect(chooseGame).not.toContainText("Data package games");
+    const cachedSummaries = () =>
+      page.evaluate(() => {
+        const raw = localStorage.getItem("archipelago-tracker.roomProgressSummaries");
+        return raw ? (JSON.parse(raw) as unknown) : null;
+      });
+    await expect.poll(cachedSummaries).toEqual([
       expect.objectContaining({
         host: "127.0.0.1",
         port: "53087",
@@ -279,6 +280,50 @@ test.describe("connection", () => {
     assertNoPageErrors();
   });
 
+  test("add-slot side menu shows Previous sessions above Games without Completed checks", async ({
+    page,
+  }) => {
+    const assertNoPageErrors = trackPageErrors(page);
+    await page.goto("/");
+    await page.getByLabel("Host").fill("127.0.0.1");
+    await page.getByLabel("Port").fill("53087");
+    await page.getByRole("button", { name: "Connect" }).click();
+
+    await page.getByRole("button", { name: "Pick Me Game" }).click();
+    await page.getByLabel("Slot name").fill("Dandoku");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
+
+    await page.getByRole("banner").getByRole("button", { name: "Add slot" }).click();
+    const addSlotHeading = page.getByRole("heading", { name: "Add slot", level: 2 });
+    await expect(addSlotHeading).toBeVisible();
+    const addSlotMenu = page.locator(".MuiCard-root").filter({ has: addSlotHeading });
+
+    const previousSessions = addSlotMenu.getByRole("heading", {
+      name: "Previous sessions (1)",
+      level: 3,
+    });
+    const games = addSlotMenu.getByRole("heading", { name: "Games (2)", level: 3 });
+    await expect(previousSessions).toBeVisible();
+    await expect(games).toBeVisible();
+    await expect(addSlotMenu.getByText("Completed checks")).toHaveCount(0);
+    await expect(addSlotMenu.getByRole("progressbar", { name: "Completed checks progress" })).toHaveCount(0);
+
+    const previousBox = await previousSessions.boundingBox();
+    const gamesBox = await games.boundingBox();
+    expect(previousBox).not.toBeNull();
+    expect(gamesBox).not.toBeNull();
+    expect(previousBox!.y).toBeLessThan(gamesBox!.y);
+
+    await expect(
+      page.getByRole("region", { name: "Overall status" }).getByRole("progressbar", {
+        name: "Completed checks progress",
+      }),
+    ).toBeVisible();
+
+    assertNoPageErrors();
+  });
+
   test("disconnect stays on screen after sign-in on a narrow viewport", async ({ page }) => {
     const assertNoPageErrors = trackPageErrors(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -301,6 +346,56 @@ test.describe("connection", () => {
     assertNoPageErrors();
   });
 
+  test("Choose a game page shows Previous sessions above Games without Completed checks", async ({
+    page,
+  }) => {
+    const assertNoPageErrors = trackPageErrors(page);
+    const chooseGameHeading = page.getByRole("heading", { name: "Choose a game", level: 2 });
+    const connect = async () => {
+      await page.goto("/");
+      await page.getByRole("textbox", { name: "Host" }).fill("127.0.0.1");
+      await page.getByRole("textbox", { name: "Port" }).fill("53087");
+      await page.locator('form button[type="submit"]').click();
+      await expect(chooseGameHeading).toBeVisible();
+    };
+
+    await connect();
+    await page.getByRole("button", { name: "Pick Me Game" }).click();
+    await page.getByLabel("Slot name").fill("Dandoku");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
+
+    await connect();
+    const chooseGame = page.locator(".MuiCard-root").filter({ has: chooseGameHeading });
+    await expect(chooseGame.getByRole("heading", { level: 3 })).toHaveText([
+      "Previous sessions (1)",
+      "Games (2)",
+      /^Server details/,
+    ]);
+    await expect(chooseGame.getByText("Completed checks")).toHaveCount(0);
+    await expect(chooseGame.getByRole("progressbar", { name: "Completed checks progress" })).toHaveCount(0);
+
+    const previousBox = await chooseGame
+      .getByRole("heading", { name: "Previous sessions (1)", level: 3 })
+      .boundingBox();
+    const gamesBox = await chooseGame.getByRole("heading", { name: "Games (2)", level: 3 }).boundingBox();
+    const serverDetailsBox = await chooseGame.getByText("Server details").boundingBox();
+    expect(previousBox).not.toBeNull();
+    expect(gamesBox).not.toBeNull();
+    expect(serverDetailsBox).not.toBeNull();
+    expect(previousBox!.y).toBeLessThan(gamesBox!.y);
+    expect(gamesBox!.y).toBeLessThan(serverDetailsBox!.y);
+
+    await chooseGame.getByRole("button", { name: "Sign in saved sign-in Pick Me Game Dandoku" }).click();
+    await expect(
+      page.getByRole("region", { name: "Overall status" }).getByRole("progressbar", {
+        name: "Completed checks progress",
+      }),
+    ).toBeVisible();
+
+    assertNoPageErrors();
+  });
+
   test("disconnect from room info returns to the connection form", async ({ page }) => {
     const assertNoPageErrors = trackPageErrors(page);
     await page.goto("/");
@@ -316,6 +411,7 @@ test.describe("connection", () => {
 
     assertNoPageErrors();
   });
+
 
   test("slot logout removes only active slot session", async ({ page }) => {
     const assertNoPageErrors = trackPageErrors(page);

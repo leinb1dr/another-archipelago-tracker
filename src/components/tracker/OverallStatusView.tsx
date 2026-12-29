@@ -11,25 +11,20 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useMemo } from "react";
 import type { SlotSession } from "../../protocol/connectPackets";
-import type { RoomInfo } from "../../protocol/roomInfo";
 import type { HintPacket } from "../../protocol/serverPackets";
 import { completionRatio } from "../../tracker/locationState";
-import type { ReceivedItemRecord, TrackerRuntimeState } from "../../tracker/packetHandlers";
+import type { TrackerRuntimeState } from "../../tracker/packetHandlers";
 import {
   hintStableKey,
   isOpenPriorityOrProgressionHintForOthers,
   isPriorityHint,
   itemHasProgressionFlag,
 } from "../../tracker/hintUtils";
-import {
-  loadLastSessionEndAt,
-  receivedItemsLastSessionEndStorageKey,
-} from "../../tracker/receivedItemsFirstSeenStorage";
+import { formatLastItemReceivedAt, itemsSinceLastReceived } from "../../tracker/lastItemReceived";
 import { playerAlias, resolveItemName, resolveLocationName } from "../../tracker/resolveNames";
 import { gameForHintItem, gameForHintLocation } from "../../tracker/slotGames";
 
 export type OverallStatusViewProps = {
-  room: RoomInfo;
   slotSession: SlotSession;
   tracker: TrackerRuntimeState;
 };
@@ -43,8 +38,8 @@ function formatNetworkId(id: number): string {
   return `#${id}`;
 }
 
-export function OverallStatusView({ room, slotSession, tracker }: OverallStatusViewProps) {
-  const { location, mapsByGame, hints, slotGames, players, receivedItems } = tracker;
+export function OverallStatusView({ slotSession, tracker }: OverallStatusViewProps) {
+  const { location, mapsByGame, hints, slotGames, players, receivedItems, lastItemReceivedAtVisitStart } = tracker;
   const maps = mapsByGame[slotSession.game];
   const pct = completionRatio(location);
   const pctLabel = pct === null ? "—" : `${Math.round(pct * 1000) / 10}%`;
@@ -59,25 +54,12 @@ export function OverallStatusView({ room, slotSession, tracker }: OverallStatusV
     [hints, mySlot],
   );
 
-  const { hasReceivedItemsBaseline, newReceivedItemsSinceLastVisit } = useMemo(() => {
-    const raw = loadLastSessionEndAt(
-      receivedItemsLastSessionEndStorageKey(
-        room.seed_name,
-        slotSession.connected.team,
-        slotSession.connected.slot,
-      ),
-    );
-    if (raw === null) {
-      return { hasReceivedItemsBaseline: false, newReceivedItemsSinceLastVisit: [] as ReceivedItemRecord[] };
-    }
-    const next = receivedItems.filter((r) => r.firstSeenAt > raw);
-    return { hasReceivedItemsBaseline: true, newReceivedItemsSinceLastVisit: next };
-  }, [
-    receivedItems,
-    room.seed_name,
-    slotSession.connected.team,
-    slotSession.connected.slot,
-  ]);
+  const hasReceivedItemsBaseline = lastItemReceivedAtVisitStart !== null;
+  const newReceivedItemsSinceLastVisit = useMemo(
+    () => itemsSinceLastReceived(receivedItems, lastItemReceivedAtVisitStart),
+    [receivedItems, lastItemReceivedAtVisitStart],
+  );
+  const previousItemAt = lastItemReceivedAtVisitStart?.receivedAt ?? null;
 
   const renderHintList = (entries: HintPacket[], showKindChips: boolean) => {
     if (!maps) {
@@ -153,7 +135,7 @@ export function OverallStatusView({ room, slotSession, tracker }: OverallStatusV
       return null;
     }
     return (
-      <List dense disablePadding>
+      <List dense disablePadding aria-label="New items since last visit">
         {rows.slice(0, 12).map((rec, i) => {
           const ni = rec.item;
           const finderGame = gameForHintLocation(slotGames, ni.player) ?? slotSession.game;
@@ -241,16 +223,18 @@ export function OverallStatusView({ room, slotSession, tracker }: OverallStatusV
               renderHintList(priorityEntries, true)
             )}
           </Stack>
-          <Stack spacing={0.5}>
+          <Stack spacing={0.5} role="group" aria-label="New items since last visit">
             <Typography variant="subtitle2" color="text.secondary">
               New items since last visit
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Items sent to you (ReceivedItems) that arrived after your previous session ended.
+              {previousItemAt !== null
+                ? `Items sent to you (ReceivedItems) after the last item received on your previous visit (${formatLastItemReceivedAt(previousItemAt)}).`
+                : "Items sent to you (ReceivedItems) after the last item received on your previous visit."}
             </Typography>
             {!hasReceivedItemsBaseline ? (
               <Typography variant="body2" color="text.secondary">
-                New items will be listed here after you disconnect and sign in again.
+                New items will be listed here the next time you sign in.
               </Typography>
             ) : !maps ? (
               <Typography variant="body2" color="text.secondary">

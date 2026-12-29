@@ -1,7 +1,6 @@
 import { mergeReceivedItemFirstSeen, type ResolveReceivedItemsFirstSeen } from "./receivedItemsFirstSeenMerge";
 
 const FIRST_SEEN_PREFIX = "archipelago-tracker.receivedItemsFirstSeen:v1:";
-const LAST_SESSION_END_PREFIX = "archipelago-tracker.receivedItemsLastSessionEnd:v1:";
 
 export function receivedItemsFirstSeenStorageKey(
   seedName: string,
@@ -9,14 +8,6 @@ export function receivedItemsFirstSeenStorageKey(
   slot: number,
 ): string {
   return `${FIRST_SEEN_PREFIX}${encodeURIComponent(seedName)}:${team}:${slot}`;
-}
-
-export function receivedItemsLastSessionEndStorageKey(
-  seedName: string,
-  team: number,
-  slot: number,
-): string {
-  return `${LAST_SESSION_END_PREFIX}${encodeURIComponent(seedName)}:${team}:${slot}`;
 }
 
 function isFirstSeenMap(x: unknown): x is Record<string, number> {
@@ -44,28 +35,6 @@ export function saveReceivedItemsFirstSeenMap(storageKey: string, map: Record<st
   if (typeof localStorage === "undefined") return;
   try {
     localStorage.setItem(storageKey, JSON.stringify(map));
-  } catch {
-    /* quota / private mode */
-  }
-}
-
-/** `null` if never saved for this seed/team/slot. */
-export function loadLastSessionEndAt(storageKey: string): number | null {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(storageKey);
-    if (raw === null || raw === "") return null;
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveLastSessionEndAt(storageKey: string, ms: number): void {
-  if (typeof localStorage === "undefined") return;
-  try {
-    localStorage.setItem(storageKey, String(ms));
   } catch {
     /* quota / private mode */
   }

@@ -49,6 +49,12 @@ test.describe("items page", () => {
     await items.getByRole("button", { name: "Request hint for E2E Mystery Relic" }).click();
     await expect(mysteryRow.getByText("E2E Scout Target")).toBeVisible({ timeout: 15_000 });
     await expect(items.getByText("2", { exact: true })).toBeVisible();
+    const hintBanner = items.getByRole("status");
+    await expect(hintBanner).toContainText("E2E Mystery Relic");
+    await expect(hintBanner).toContainText("E2E Scout Target");
+    await expect(hintBanner).toContainText("Dandoku");
+    await expect(hintBanner).not.toContainText("202");
+    await expect(hintBanner).not.toContainText("102");
 
     await items.getByRole("button", { name: "Request hint for E2E Locked Relic" }).click();
     await expect(items.getByRole("status")).toContainText("Nothing found");
@@ -117,6 +123,34 @@ test.describe("items page", () => {
       timeout: 15_000,
     });
     expect(outbound.some((p) => p.cmd === "Say" && p.text === "!hint E2E Heart Piece")).toBe(true);
+
+    assertNoPageErrors();
+  });
+
+  test("shows item, location, and player names on a hint banner", async ({ page }) => {
+    const assertNoPageErrors = trackPageErrors(page);
+
+    await page.goto("/");
+    await page.getByLabel("Host").fill("127.0.0.1");
+    await page.getByLabel("Port").fill("53087");
+    await page.getByRole("button", { name: "Connect" }).click();
+    await page.getByRole("button", { name: "Pick Me Game" }).click();
+    await page.getByLabel("Slot name").fill("Dandoku");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
+
+    await page.getByRole("tab", { name: "Items" }).click();
+    const items = page.getByRole("region", { name: "Items" });
+    await items.getByRole("button", { name: "Request hint for E2E Mystery Relic" }).click();
+
+    const hintBanner = items.getByRole("status");
+    await expect(hintBanner).toBeVisible({ timeout: 15_000 });
+    await expect(hintBanner).toContainText("[Hint]:");
+    await expect(hintBanner).toContainText("E2E Mystery Relic");
+    await expect(hintBanner).toContainText("E2E Scout Target");
+    await expect(hintBanner).toContainText("Dandoku");
+    await expect(hintBanner).not.toContainText("202");
+    await expect(hintBanner).not.toContainText("102");
 
     assertNoPageErrors();
   });

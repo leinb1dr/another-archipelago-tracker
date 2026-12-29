@@ -29,6 +29,7 @@ import type { RoomDataPackageState } from "../connection/useRoomDataPackage";
 import type { RoomInfo } from "../protocol/roomInfo";
 import type { RoomProgressSummary } from "../tracker/roomProgressSummary";
 import { RegisterSlotDialog, type SlotConnectedPayload } from "./RegisterSlotDialog";
+import { roomInfoPanelSections } from "./roomInfoViewLayout";
 
 function formatVersion(v: { major: number; minor: number; build: number }): string {
   return `${v.major}.${v.minor}.${v.build}`;
@@ -42,38 +43,6 @@ function DetailItem({ label, children }: { label: string; children: ReactNode })
       </Typography>
       <Typography variant="body2">{children}</Typography>
     </Stack>
-  );
-}
-
-function RoomTrackingOverview() {
-  return (
-    <Box
-      component="section"
-      aria-label="Room tracking"
-      sx={{
-        p: 2,
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 1,
-        bgcolor: "background.paper",
-      }}
-    >
-      <Stack spacing={1.5}>
-        <Typography variant="h6" component="h3">
-          Completed checks
-        </Typography>
-        <LinearProgress
-          variant="determinate"
-          value={0}
-          aria-label="Completed checks progress"
-          aria-valuetext="Sign in to load completed checks"
-          sx={{ height: 8, borderRadius: 999 }}
-        />
-        <Typography variant="caption" color="text.secondary">
-          Sign in to load progress.
-        </Typography>
-      </Stack>
-    </Box>
   );
 }
 
@@ -156,6 +125,10 @@ export function RoomInfoView({
     }
     return map;
   }, [connectedSlotSignIns]);
+  const panelSections = roomInfoPanelSections({
+    compact,
+    hasPreviousSessions: savedForThisServer.length > 0,
+  });
 
   const serverTime =
     typeof room.time === "number" && Number.isFinite(room.time)
@@ -191,231 +164,243 @@ export function RoomInfoView({
       />
       <CardContent>
         <Stack spacing={2}>
-          <RoomTrackingOverview />
-
-          <Stack spacing={1}>
-            <Stack spacing={0.25}>
-              <Typography variant="h6" component="h3">
-                Games ({room.games.length})
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Choose a game to sign in with your slot name.
-              </Typography>
-            </Stack>
-            <Box
-              sx={{
-                maxHeight: 280,
-                overflow: "auto",
-                border: 1,
-                borderColor: "divider",
-                borderRadius: 1,
-              }}
-            >
-              <List dense disablePadding>
-                {room.games.map((name, index) => (
-                  <ListItemButton
-                    key={`${index}-${name}`}
-                    disabled={reconnecting || Boolean(quickSignInKey)}
-                    onClick={() => {
-                      setSelectedGame(name);
-                      setDialogOpen(true);
-                    }}
-                  >
-                    <ListItemText primary={<Typography variant="body2">{name}</Typography>} />
-                  </ListItemButton>
-                ))}
-              </List>
-            </Box>
-          </Stack>
-
-          {savedForThisServer.length > 0 ? (
-            <>
-              <Divider />
-              <Stack spacing={0.25}>
-                <Typography variant="h6" component="h3">
-                  Previous sessions ({savedForThisServer.length})
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Reuse a saved game and slot name for this server.
-                </Typography>
-              </Stack>
-              {quickSignInError ? (
-                <Alert severity="error" role="alert" onClose={() => setQuickSignInError(null)}>
-                  {quickSignInError}
-                </Alert>
-              ) : null}
-              <Box
-                sx={{
-                  border: 1,
-                  borderColor: "divider",
-                  borderRadius: 1,
-                }}
-              >
-                <List dense disablePadding>
-                  {savedForThisServer.map((entry) => (
-                    (() => {
-                      const savedKey = `${entry.game.trim()}:${entry.slotName.trim()}`;
-                      const connected = connectedBySavedKey.get(savedKey);
-                      return (
-                        <ListItem
-                          key={`${entry.game}:${entry.slotName}`}
-                          secondaryAction={
-                            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                              {connected ? (
-                                <Button
-                                  type="button"
-                                  size="small"
-                                  variant="outlined"
-                                  color="warning"
-                                  disabled={reconnecting || Boolean(quickSignInKey) || slotConnectBusy || dialogOpen}
-                                  onClick={() => onSlotLogout?.(entry)}
-                                  aria-label={`Log out saved sign-in ${entry.game} ${entry.slotName}`}
-                                >
-                                  Log out
-                                </Button>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  size="small"
-                                  variant="contained"
-                                  disabled={
-                                    reconnecting ||
-                                    Boolean(quickSignInKey) ||
-                                    slotConnectBusy ||
-                                    dialogOpen
-                                  }
-                                  onClick={() => void quickSignIn(entry)}
-                                  aria-label={`Sign in saved sign-in ${entry.game} ${entry.slotName}`}
-                                >
-                                  {quickSignInKey === `${entry.game.trim()}:${entry.slotName.trim()}`
-                                    ? "Signing in…"
-                                    : "Sign in"}
-                                </Button>
-                              )}
-                              <Button
-                                type="button"
-                                size="small"
-                                color="inherit"
-                                disabled={reconnecting || Boolean(quickSignInKey) || slotConnectBusy}
-                                onClick={() => onDeleteGameSignIn(entry)}
-                                aria-label={`Delete saved sign-in ${entry.game} ${entry.slotName}`}
-                              >
-                                Delete
-                              </Button>
-                            </Stack>
-                          }
-                          sx={{ pr: 22 }}
-                        >
-                          <ListItemText
-                            primary={<Typography variant="body2">{entry.game}</Typography>}
-                            slotProps={{ secondary: { component: "div" } }}
-                            secondary={
-                              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-                                <Typography component="span" variant="caption" color="text.secondary">
-                                  Slot: {entry.slotName}
-                                </Typography>
-                                <Chip
-                                  size="small"
-                                  label={connected ? `Connected (${connected.displayName})` : "Disconnected"}
-                                  color={connected ? "success" : "default"}
-                                  variant={connected ? "filled" : "outlined"}
-                                  sx={
-                                    connected?.color
-                                      ? {
-                                          borderLeft: 4,
-                                          borderColor: connected.color,
-                                          pl: 0.75,
-                                        }
-                                      : undefined
-                                  }
-                                />
-                              </Stack>
-                            }
-                          />
-                        </ListItem>
-                      );
-                    })()
-                  ))}
-                </List>
-              </Box>
-            </>
-          ) : null}
-
-          {!compact ? (
-            <Accordion
-              variant="outlined"
-              disableGutters
-              sx={{
-                "&:before": { display: "none" },
-                borderRadius: 1,
-              }}
-            >
-              <AccordionSummary
-                expandIcon={<ExpandMoreIcon />}
-                aria-controls="room-details-content"
-                id="room-details-header"
-              >
-                <Stack spacing={0.25}>
-                  <Typography variant="subtitle2">Server details</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Seed: {room.seed_name}
-                  </Typography>
-                </Stack>
-              </AccordionSummary>
-              <AccordionDetails>
-                <Stack spacing={2}>
-                  <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1 }}>
-                    <Chip
-                      size="small"
-                      label={room.password ? "Password required" : "No password"}
-                      variant="outlined"
-                    />
-                    {room.tags.map((tag) => (
-                      <Chip key={tag} size="small" label={tag} />
-                    ))}
+          {panelSections.map((section, index) => {
+            if (section === "games") {
+              return (
+                <Stack key={section} spacing={2}>
+                  {index > 0 ? <Divider /> : null}
+                  <Stack spacing={1}>
+                    <Stack spacing={0.25}>
+                      <Typography variant="h6" component="h3">
+                        Games ({room.games.length})
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Choose a game to sign in with your slot name.
+                      </Typography>
+                    </Stack>
+                    <Box
+                      sx={{
+                        maxHeight: 280,
+                        overflow: "auto",
+                        border: 1,
+                        borderColor: "divider",
+                        borderRadius: 1,
+                      }}
+                    >
+                      <List dense disablePadding>
+                        {room.games.map((name, gameIndex) => (
+                          <ListItemButton
+                            key={`${gameIndex}-${name}`}
+                            disabled={reconnecting || Boolean(quickSignInKey)}
+                            onClick={() => {
+                              setSelectedGame(name);
+                              setDialogOpen(true);
+                            }}
+                          >
+                            <ListItemText primary={<Typography variant="body2">{name}</Typography>} />
+                          </ListItemButton>
+                        ))}
+                      </List>
+                    </Box>
                   </Stack>
-
+                </Stack>
+              );
+            }
+            if (section === "previousSessions") {
+              return (
+                <Stack key={section} spacing={2}>
+                  <Stack spacing={0.25}>
+                    <Typography variant="h6" component="h3">
+                      Previous sessions ({savedForThisServer.length})
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Reuse a saved game and slot name for this server.
+                    </Typography>
+                  </Stack>
+                  {quickSignInError ? (
+                    <Alert severity="error" role="alert" onClose={() => setQuickSignInError(null)}>
+                      {quickSignInError}
+                    </Alert>
+                  ) : null}
                   <Box
                     sx={{
-                      display: "grid",
-                      gap: 2,
-                      gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+                      border: 1,
+                      borderColor: "divider",
+                      borderRadius: 1,
                     }}
                   >
-                    <DetailItem label="Server version">{formatVersion(room.version)}</DetailItem>
-                    <DetailItem label="Generator version">{formatVersion(room.generator_version)}</DetailItem>
-                    <DetailItem label="Hint cost / check points">
-                      {room.hint_cost}% · {room.location_check_points} pt(s) per check
-                    </DetailItem>
-                    <DetailItem label="Server time">{serverTime}</DetailItem>
+                    <List dense disablePadding>
+                      {savedForThisServer.map((entry) =>
+                        (() => {
+                          const savedKey = `${entry.game.trim()}:${entry.slotName.trim()}`;
+                          const connected = connectedBySavedKey.get(savedKey);
+                          return (
+                            <ListItem
+                              key={`${entry.game}:${entry.slotName}`}
+                              secondaryAction={
+                                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                                  {connected ? (
+                                    <Button
+                                      type="button"
+                                      size="small"
+                                      variant="outlined"
+                                      color="warning"
+                                      disabled={
+                                        reconnecting || Boolean(quickSignInKey) || slotConnectBusy || dialogOpen
+                                      }
+                                      onClick={() => onSlotLogout?.(entry)}
+                                      aria-label={`Log out saved sign-in ${entry.game} ${entry.slotName}`}
+                                    >
+                                      Log out
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      type="button"
+                                      size="small"
+                                      variant="contained"
+                                      disabled={
+                                        reconnecting ||
+                                        Boolean(quickSignInKey) ||
+                                        slotConnectBusy ||
+                                        dialogOpen
+                                      }
+                                      onClick={() => void quickSignIn(entry)}
+                                      aria-label={`Sign in saved sign-in ${entry.game} ${entry.slotName}`}
+                                    >
+                                      {quickSignInKey === `${entry.game.trim()}:${entry.slotName.trim()}`
+                                        ? "Signing in…"
+                                        : "Sign in"}
+                                    </Button>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    size="small"
+                                    color="inherit"
+                                    disabled={reconnecting || Boolean(quickSignInKey) || slotConnectBusy}
+                                    onClick={() => onDeleteGameSignIn(entry)}
+                                    aria-label={`Delete saved sign-in ${entry.game} ${entry.slotName}`}
+                                  >
+                                    Delete
+                                  </Button>
+                                </Stack>
+                              }
+                              sx={{ pr: 22 }}
+                            >
+                              <ListItemText
+                                primary={<Typography variant="body2">{entry.game}</Typography>}
+                                slotProps={{ secondary: { component: "div" } }}
+                                secondary={
+                                  <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                                    <Typography component="span" variant="caption" color="text.secondary">
+                                      Slot: {entry.slotName}
+                                    </Typography>
+                                    <Chip
+                                      size="small"
+                                      label={connected ? `Connected (${connected.displayName})` : "Disconnected"}
+                                      color={connected ? "success" : "default"}
+                                      variant={connected ? "filled" : "outlined"}
+                                      sx={
+                                        connected?.color
+                                          ? {
+                                              borderLeft: 4,
+                                              borderColor: connected.color,
+                                              pl: 0.75,
+                                            }
+                                          : undefined
+                                      }
+                                    />
+                                  </Stack>
+                                }
+                              />
+                            </ListItem>
+                          );
+                        })(),
+                      )}
+                    </List>
                   </Box>
-
-                  <Stack spacing={1}>
-                    <Typography variant="subtitle2" color="text.secondary">
-                      Permissions
-                    </Typography>
-                    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1 }}>
-                      {Object.entries(room.permissions).map(([key, value]) => (
+                </Stack>
+              );
+            }
+            if (section === "serverDetails") {
+              return (
+                <Accordion
+                  key={section}
+                  variant="outlined"
+                  disableGutters
+                  sx={{
+                    "&:before": { display: "none" },
+                    borderRadius: 1,
+                  }}
+                >
+                  <AccordionSummary
+                    expandIcon={<ExpandMoreIcon />}
+                    aria-controls="room-details-content"
+                    id="room-details-header"
+                  >
+                    <Stack spacing={0.25}>
+                      <Typography variant="subtitle2">Server details</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        Seed: {room.seed_name}
+                      </Typography>
+                    </Stack>
+                  </AccordionSummary>
+                  <AccordionDetails>
+                    <Stack spacing={2}>
+                      <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1 }}>
                         <Chip
-                          key={key}
                           size="small"
-                          label={`${permissionLabels[key] ?? key}: ${String(value)}`}
+                          label={room.password ? "Password required" : "No password"}
                           variant="outlined"
                         />
-                      ))}
-                    </Stack>
-                  </Stack>
+                        {room.tags.map((tag) => (
+                          <Chip key={tag} size="small" label={tag} />
+                        ))}
+                      </Stack>
 
-                  {datapackageChecksumCount > 0 ? (
-                    <Typography variant="caption" color="text.secondary">
-                      Data package checksums: {datapackageChecksumCount}{" "}
-                      {datapackageChecksumCount === 1 ? "entry" : "entries"}
-                    </Typography>
-                  ) : null}
-                </Stack>
-              </AccordionDetails>
-            </Accordion>
-          ) : null}
+                      <Box
+                        sx={{
+                          display: "grid",
+                          gap: 2,
+                          gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+                        }}
+                      >
+                        <DetailItem label="Server version">{formatVersion(room.version)}</DetailItem>
+                        <DetailItem label="Generator version">{formatVersion(room.generator_version)}</DetailItem>
+                        <DetailItem label="Hint cost / check points">
+                          {room.hint_cost}% · {room.location_check_points} pt(s) per check
+                        </DetailItem>
+                        <DetailItem label="Server time">{serverTime}</DetailItem>
+                      </Box>
+
+                      <Stack spacing={1}>
+                        <Typography variant="subtitle2" color="text.secondary">
+                          Permissions
+                        </Typography>
+                        <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 1 }}>
+                          {Object.entries(room.permissions).map(([key, value]) => (
+                            <Chip
+                              key={key}
+                              size="small"
+                              label={`${permissionLabels[key] ?? key}: ${String(value)}`}
+                              variant="outlined"
+                            />
+                          ))}
+                        </Stack>
+                      </Stack>
+
+                      {datapackageChecksumCount > 0 ? (
+                        <Typography variant="caption" color="text.secondary">
+                          Data package checksums: {datapackageChecksumCount}{" "}
+                          {datapackageChecksumCount === 1 ? "entry" : "entries"}
+                        </Typography>
+                      ) : null}
+                    </Stack>
+                  </AccordionDetails>
+                </Accordion>
+              );
+            }
+            return null;
+          })}
         </Stack>
       </CardContent>
 
