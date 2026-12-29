@@ -234,7 +234,7 @@ export function OverallStatusView({ slotSession, tracker }: OverallStatusViewPro
             </Typography>
             {!hasReceivedItemsBaseline ? (
               <Typography variant="body2" color="text.secondary">
-                New items will be listed here the next time you sign in.
+                New items will be listed here the next time you connect.
               </Typography>
             ) : !maps ? (
               <Typography variant="body2" color="text.secondary">

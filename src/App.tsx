@@ -51,7 +51,6 @@ import { ConnectionView } from "./components/ConnectionView";
 import { MessageLogPanel } from "./components/MessageLogPanel";
 import { OptionsMenu } from "./components/OptionsMenu";
 import { RoomInfoView } from "./components/RoomInfoView";
-import { SessionStatusDialog } from "./components/SessionStatusDialog";
 import { TrackerShell } from "./components/TrackerShell";
 import type { SlotSession } from "./protocol/connectPackets";
 import type { RoomInfo } from "./protocol/roomInfo";
@@ -105,7 +104,6 @@ function App() {
   const [slotConnectBusy, setSlotConnectBusy] = useState(false);
   const [slotConnectError, setSlotConnectError] = useState<string | null>(null);
   const [showRoomInfo, setShowRoomInfo] = useState(false);
-  const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string | null>(null);
   const [recentConnections, setRecentConnections] = useState<RecentConnection[]>([]);
   const [connectionName, setConnectionName] = useState("");
@@ -242,7 +240,6 @@ function App() {
       port,
       seedName: room?.seed_name ?? null,
     });
-    setSessionDialogOpen(false);
     setShowRoomInfo(false);
     setSlotConnectBusy(false);
     setSlotConnectError(null);
@@ -252,33 +249,8 @@ function App() {
     setRoomSocket(null);
     setSessionHandshakeRaw(null);
     setConnectionColors(loadSlotConnectionColors());
-    setSnackbarMessage(`Disconnected from ${host}:${port}.`);
+    setSnackbarMessage(`Logged out from ${host}:${port}.`);
   }, [roomSocket, slotSessions, host, port, room]);
-
-  const performSlotLogout = useCallback(() => {
-    if (!activeSlotEntry) return;
-    setSessionDialogOpen(false);
-    if (room) {
-      removeSlotConnectionColor(
-        slotConnectionColorKey(
-          host,
-          port,
-          room.seed_name,
-          activeSlotEntry.session.connected.team,
-          activeSlotEntry.session.connected.slot,
-        ),
-      );
-      setConnectionColors(loadSlotConnectionColors());
-    }
-    activeSlotEntry.socket.close();
-    setSlotSessions((prev) => prev.filter((entry) => entry.key !== activeSlotEntry.key));
-    setActiveSlotKey((prev) => {
-      if (prev !== activeSlotEntry.key) return prev;
-      const remaining = slotSessions.filter((entry) => entry.key !== activeSlotEntry.key);
-      return remaining[0]?.key ?? null;
-    });
-    setSnackbarMessage(`Logged out ${activeSlotEntry.session.displayName}.`);
-  }, [activeSlotEntry, slotSessions, room, host, port]);
 
   const logoutSavedSignIn = useCallback(
     (entry: RecentGameSignIn) => {
@@ -309,7 +281,7 @@ function App() {
         const remaining = slotSessions.filter((sessionEntry) => sessionEntry.key !== matched.key);
         return remaining[0]?.key ?? null;
       });
-      setSnackbarMessage(`Logged out ${matched.session.displayName}.`);
+      setSnackbarMessage(`Disconnected ${matched.session.displayName}.`);
     },
     [slotSessions, room, host, port],
   );
@@ -343,7 +315,7 @@ function App() {
         setSnackbarMessage(`Connected as ${session.displayName}.`);
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : "Could not complete sign-in.";
+          error instanceof Error ? error.message : "Could not complete connection.";
         setSlotConnectError(message);
         throw error;
       } finally {
@@ -364,7 +336,7 @@ function App() {
       }}
     >
       <AppBar position="static" elevation={1}>
-        <Toolbar sx={{ flexWrap: "wrap", gap: 1, py: 1 }}>
+        <Toolbar>
           <Stack
             direction="row"
             spacing={1.5}
@@ -393,38 +365,19 @@ function App() {
               </Typography>
             ) : null}
           </Stack>
-          <Box sx={{ flexGrow: 1, display: { xs: "none", sm: "block" } }} />
-          <Stack
-            direction="row"
-            spacing={1}
-            useFlexGap
-            sx={{
-              alignItems: "center",
-              flexWrap: "wrap",
-              justifyContent: { xs: "flex-start", sm: "flex-end" },
-              flex: { xs: "1 1 100%", sm: "0 1 auto" },
-              minWidth: 0,
-              maxWidth: "100%",
-            }}
-          >
+          <Box sx={{ flexGrow: 1 }} />
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
             {activeSlotEntry ? (
               <Stack
                 direction="row"
                 spacing={1}
-                useFlexGap
-                sx={{
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  width: { xs: "100%", sm: "auto" },
-                  maxWidth: "100%",
-                  minWidth: 0,
-                }}
+                sx={{ alignItems: "center", maxWidth: "min(100%, 560px)", minWidth: 0 }}
               >
                 <FormControl
                   size="small"
                   sx={{
-                    minWidth: { xs: 120, sm: 200 },
-                    maxWidth: { xs: 168, sm: 280 },
+                    minWidth: { xs: 140, sm: 200 },
+                    maxWidth: { xs: 200, sm: 280 },
                     flexShrink: 1,
                     "& .MuiOutlinedInput-root": {
                       color: "inherit",
@@ -551,13 +504,13 @@ function App() {
                     : {}),
                 }}
               >
-                Add slot
+                Manage Slots
               </Button>
               <Button
                 color="inherit"
                 size="small"
                 variant="text"
-                onClick={() => setSessionDialogOpen(true)}
+                onClick={leaveCurrentRoom}
                 sx={{
                   flexShrink: 0,
                   color: "inherit",
@@ -566,22 +519,24 @@ function App() {
                   textUnderlineOffset: 2,
                 }}
               >
-                Log out
+                Log Out
               </Button>
               </Stack>
-            ) : null}
-            {roomSocket ? (
+            ) : roomSocket ? (
               <Button
                 color="inherit"
                 size="small"
-                variant="outlined"
+                variant="text"
                 onClick={leaveCurrentRoom}
                 sx={{
-                  borderColor: appBarOutline,
                   flexShrink: 0,
+                  color: "inherit",
+                  opacity: 0.95,
+                  textDecoration: "underline",
+                  textUnderlineOffset: 2,
                 }}
               >
-                Disconnect
+                Log Out
               </Button>
             ) : null}
             <OptionsMenu />
@@ -745,16 +700,6 @@ function App() {
           {snackbarMessage}
         </Alert>
       </Snackbar>
-
-      {activeSlotEntry ? (
-        <SessionStatusDialog
-          open={sessionDialogOpen}
-          room={room}
-          slotSession={activeSlotEntry.session}
-          onClose={() => setSessionDialogOpen(false)}
-          onLogout={performSlotLogout}
-        />
-      ) : null}
     </Box>
   );
 }

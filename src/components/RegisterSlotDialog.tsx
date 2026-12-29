@@ -136,7 +136,7 @@ export function RegisterSlotDialog({
           Cancel
         </Button>
         <Button variant="contained" onClick={handleSubmit} disabled={submitting}>
-          {submitting ? "Signing in…" : "Sign in"}
+          {submitting ? "Connecting…" : "Connect"}
         </Button>
       </DialogActions>
     </Dialog>

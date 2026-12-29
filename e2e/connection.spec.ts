@@ -136,7 +136,7 @@ test.describe("connection", () => {
 
     await page.getByRole("button", { name: "Pick Me Game" }).click();
     await page.getByLabel("Slot name").fill("Dandoku");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
 
     await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
     await expect(page.getByText(/Dandoku · Pick Me Game/)).toBeVisible();
@@ -153,8 +153,8 @@ test.describe("connection", () => {
     const activeSlotCombobox = page.getByRole("combobox", { name: /Active slot/i });
     await expect(activeSlotCombobox).toBeVisible();
     await expect(activeSlotCombobox).toContainText("Dandoku");
-    await expect(page.getByRole("banner").getByRole("button", { name: "Log out" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Add slot", level: 2 })).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("button", { name: "Log Out" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Manage Slots", level: 2 })).toHaveCount(0);
 
     const overallStatus = page.getByRole("region", { name: "Overall status" });
     await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
@@ -204,18 +204,18 @@ test.describe("connection", () => {
     await expect(page.getByRole("cell", { name: "Shared Trinket" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "E2E Location Alpha" })).toBeVisible();
 
-    await page.getByRole("banner").getByRole("button", { name: "Add slot" }).click();
-    await expect(page.getByRole("heading", { name: "Add slot", level: 2 })).toBeVisible();
+    await page.getByRole("banner").getByRole("button", { name: "Manage Slots" }).click();
+    await expect(page.getByRole("heading", { name: "Manage Slots", level: 2 })).toBeVisible();
     await expect(page.getByText("Seed: integration-ws-seed")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Games (2)", level: 3 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Previous sessions (1)", level: 3 })).toBeVisible();
     await expect(page.getByText("Connected (Dandoku)")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Log out saved sign-in Pick Me Game Dandoku" }),
+      page.getByRole("button", { name: "Disconnect saved slot Pick Me Game Dandoku" }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Second Quest" }).click();
     await page.getByLabel("Slot name").fill("Ranger");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
     await expect(page.getByText("Connected as Ranger.")).toBeVisible();
     await expect(activeSlotCombobox).toContainText("Ranger");
     await expect(page.getByText(/Ranger · Second Quest/)).toBeVisible();
@@ -247,12 +247,13 @@ test.describe("connection", () => {
 
     await page.getByRole("button", { name: "Pick Me Game" }).click();
     await page.getByLabel("Slot name").fill("Dandoku");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
     await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
-    await expect(page.getByRole("banner").getByRole("button", { name: "Disconnect" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: "Log Out" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("button", { name: "Disconnect" })).toHaveCount(0);
 
-    await page.getByRole("banner").getByRole("button", { name: "Disconnect" }).click();
-    await expect(page.getByText("Disconnected from 127.0.0.1:53087.")).toBeVisible();
+    await page.getByRole("banner").getByRole("button", { name: "Log Out" }).click();
+    await expect(page.getByText("Logged out from 127.0.0.1:53087.")).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Host" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Port" })).toBeVisible();
     const connectFormButton = page.locator('form button[type="submit"]');
@@ -260,7 +261,7 @@ test.describe("connection", () => {
     await expect(connectFormButton).toHaveText("Connect");
     await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toHaveCount(0);
-    await expect(page.getByRole("banner").getByRole("button", { name: "Disconnect" })).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("button", { name: "Log Out" })).toHaveCount(0);
     await expect(page.getByRole("banner")).not.toContainText("127.0.0.1:53087");
 
     await expect.poll(() => sockets.length).toBeGreaterThanOrEqual(2);
@@ -272,7 +273,7 @@ test.describe("connection", () => {
 
     await page.getByRole("button", { name: "Second Quest", exact: true }).click();
     await page.getByLabel("Slot name").fill("Ranger");
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect", exact: true }).click();
     await expect(page.getByText("Connected as Ranger.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
     await expect(page.getByRole("combobox", { name: /Active slot/i })).toContainText("Ranger");
@@ -291,11 +292,11 @@ test.describe("connection", () => {
 
     await page.getByRole("button", { name: "Pick Me Game" }).click();
     await page.getByLabel("Slot name").fill("Dandoku");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
     await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
 
-    await page.getByRole("banner").getByRole("button", { name: "Add slot" }).click();
-    const addSlotHeading = page.getByRole("heading", { name: "Add slot", level: 2 });
+    await page.getByRole("banner").getByRole("button", { name: "Manage Slots" }).click();
+    const addSlotHeading = page.getByRole("heading", { name: "Manage Slots", level: 2 });
     await expect(addSlotHeading).toBeVisible();
     const addSlotMenu = page.locator(".MuiCard-root").filter({ has: addSlotHeading });
 
@@ -333,13 +334,12 @@ test.describe("connection", () => {
     await page.getByRole("button", { name: "Connect" }).click();
     await page.getByRole("button", { name: "Pick Me Game" }).click();
     await page.getByLabel("Slot name").fill("Dandoku");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
     await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
 
-    const disconnect = page.getByRole("banner").getByRole("button", { name: "Disconnect" });
-    await expect(disconnect).toBeVisible();
-    await expect(disconnect).toBeInViewport();
-    await disconnect.click();
+    const logOut = page.getByRole("banner").getByRole("button", { name: "Log Out" });
+    await expect(logOut).toBeVisible();
+    await logOut.click();
     await expect(page.getByRole("textbox", { name: "Host" })).toBeVisible();
     await expect(page.locator('form button[type="submit"]')).toBeVisible();
 
@@ -362,7 +362,7 @@ test.describe("connection", () => {
     await connect();
     await page.getByRole("button", { name: "Pick Me Game" }).click();
     await page.getByLabel("Slot name").fill("Dandoku");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
     await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
 
     await connect();
@@ -386,7 +386,7 @@ test.describe("connection", () => {
     expect(previousBox!.y).toBeLessThan(gamesBox!.y);
     expect(gamesBox!.y).toBeLessThan(serverDetailsBox!.y);
 
-    await chooseGame.getByRole("button", { name: "Sign in saved sign-in Pick Me Game Dandoku" }).click();
+    await chooseGame.getByRole("button", { name: "Connect saved slot Pick Me Game Dandoku" }).click();
     await expect(
       page.getByRole("region", { name: "Overall status" }).getByRole("progressbar", {
         name: "Completed checks progress",
@@ -404,7 +404,7 @@ test.describe("connection", () => {
     await page.getByRole("button", { name: "Connect" }).click();
     await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toBeVisible();
 
-    await page.getByRole("banner").getByRole("button", { name: "Disconnect" }).click();
+    await page.getByRole("banner").getByRole("button", { name: "Log Out" }).click();
     await expect(page.getByRole("textbox", { name: "Host" })).toBeVisible();
     await expect(page.locator('form button[type="submit"]')).toBeVisible();
     await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toHaveCount(0);
@@ -413,7 +413,7 @@ test.describe("connection", () => {
   });
 
 
-  test("slot logout removes only active slot session", async ({ page }) => {
+  test("slot disconnect removes only that slot session", async ({ page }) => {
     const assertNoPageErrors = trackPageErrors(page);
     await page.goto("/");
     await page.getByLabel("Host").fill("127.0.0.1");
@@ -422,17 +422,21 @@ test.describe("connection", () => {
 
     await page.getByRole("button", { name: "Pick Me Game" }).click();
     await page.getByLabel("Slot name").fill("Dandoku");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
     await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
 
-    await page.getByRole("banner").getByRole("button", { name: "Log out" }).click();
-    await expect(page.getByRole("dialog", { name: "Session" })).toBeVisible();
+    await page.getByRole("banner").getByRole("button", { name: "Manage Slots" }).click();
+    await page.getByRole("button", { name: "Second Quest", exact: true }).click();
+    await page.getByLabel("Slot name").fill("Ranger");
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
+    await expect(page.getByText("Connected as Ranger.")).toBeVisible();
 
-    const dialogLogout = page.getByRole("dialog", { name: "Session" }).getByRole("button", { name: "Log out" });
-    await dialogLogout.click();
-    await expect(page.getByText("Logged out Dandoku.")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toBeVisible();
-    await expect(page.getByRole("banner").getByRole("button", { name: "Log out" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Disconnect saved slot Second Quest Ranger" }).click();
+    await expect(page.getByText("Disconnected Ranger.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: /Active slot/i })).toContainText("Dandoku");
+    await expect(page.getByRole("textbox", { name: "Host" })).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("button", { name: "Log Out" })).toBeVisible();
 
     assertNoPageErrors();
   });

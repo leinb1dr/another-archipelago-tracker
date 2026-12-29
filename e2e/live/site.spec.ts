@@ -65,7 +65,7 @@ test.describe("live site", () => {
     if (liveSlotPassword) {
       await page.getByLabel("Password").fill(liveSlotPassword);
     }
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
 
     await expect(page.getByText(/Connected as\b/)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
