@@ -157,7 +157,19 @@ function commandResult(text) {
   };
 }
 
+/** Matches Archipelago `Hint.as_network_message`: ids live in typed PrintJSON parts. */
 function hintPrint(hint) {
+  const status = hint.status ?? 0;
+  const statusText =
+    status === 40
+      ? "(found)"
+      : status === 30
+        ? "(priority)"
+        : status === 20
+          ? "(avoid)"
+          : status === 10
+            ? "(no priority)"
+            : "(unspecified)";
   return {
     cmd: "PrintJSON",
     type: "Hint",
@@ -169,7 +181,23 @@ function hintPrint(hint) {
       flags: hint.item_flags ?? 0,
     },
     found: Boolean(hint.found),
-    data: [{ text: "[Hint]: item hinted." }],
+    data: [
+      { text: "[Hint]: " },
+      { text: String(hint.receiving_player), type: "player_id" },
+      { text: "'s " },
+      {
+        text: String(hint.item),
+        type: "item_id",
+        player: hint.receiving_player,
+        flags: hint.item_flags ?? 0,
+      },
+      { text: " is at " },
+      { text: String(hint.location), type: "location_id", player: hint.finding_player },
+      { text: " in " },
+      { text: String(hint.finding_player), type: "player_id" },
+      { text: "'s World. " },
+      { text: statusText, type: "hint_status", hint_status: status },
+    ],
   };
 }
 

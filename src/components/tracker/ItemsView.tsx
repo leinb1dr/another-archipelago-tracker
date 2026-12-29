@@ -12,7 +12,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { sendArchipelagoPacket } from "../../connection/sendArchipelagoPacket";
 import type { SlotSession } from "../../protocol/connectPackets";
 import type { RoomInfo } from "../../protocol/roomInfo";
@@ -24,7 +24,7 @@ import {
 } from "../../tracker/gameItems";
 import { hintCostPoints, planHintRequest } from "../../tracker/hintRequest";
 import type { TrackerRuntimeState } from "../../tracker/packetHandlers";
-import { hintRequestFeedbackFromPacket } from "../../tracker/printJsonText";
+import { hintRequestFeedbackFromPacket, type PrintJsonNameLookup } from "../../tracker/printJsonText";
 import { playerAlias } from "../../tracker/resolveNames";
 
 export type ItemsViewProps = {
@@ -41,6 +41,18 @@ export function ItemsView({ room, socket, slotSession, tracker }: ItemsViewProps
   const [feedback, setFeedback] = useState<{ severity: "success" | "error" | "info"; text: string } | null>(
     null,
   );
+  const nameLookupRef = useRef<PrintJsonNameLookup>({
+    mapsByGame: tracker.mapsByGame,
+    players: tracker.players,
+    slotGames: tracker.slotGames,
+    sessionGame: slotSession.game,
+  });
+  nameLookupRef.current = {
+    mapsByGame: tracker.mapsByGame,
+    players: tracker.players,
+    slotGames: tracker.slotGames,
+    sessionGame: slotSession.game,
+  };
 
   const locationCount =
     tracker.location.checkedLocationIds.length + tracker.location.missingLocationIds.length;
@@ -95,7 +107,7 @@ export function ItemsView({ room, socket, slotSession, tracker }: ItemsViewProps
       }
       if (!Array.isArray(data)) return;
       for (const p of data) {
-        const text = hintRequestFeedbackFromPacket(p);
+        const text = hintRequestFeedbackFromPacket(p, nameLookupRef.current);
         if (!text) continue;
         const refused =
           p !== null &&
