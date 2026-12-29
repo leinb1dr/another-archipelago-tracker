@@ -103,7 +103,7 @@ export function RoomInfoView({
           password: undefined,
         });
       } catch (e) {
-        setQuickSignInError(e instanceof Error ? e.message : "Could not complete sign-in.");
+        setQuickSignInError(e instanceof Error ? e.message : "Could not complete connection.");
       } finally {
         setQuickSignInKey(null);
       }
@@ -158,7 +158,7 @@ export function RoomInfoView({
         />
       ) : null}
       <CardHeader
-        title={compact ? "Add slot" : "Choose a game"}
+        title={compact ? "Manage Slots" : "Choose a game"}
         subheader={compact ? undefined : "Pick the game that matches your Archipelago slot."}
         slotProps={{ title: { component: "h2" } }}
       />
@@ -175,7 +175,7 @@ export function RoomInfoView({
                         Games ({room.games.length})
                       </Typography>
                       <Typography variant="body2" color="text.secondary">
-                        Choose a game to sign in with your slot name.
+                        Choose a game to connect with your slot name.
                       </Typography>
                     </Stack>
                     <Box
@@ -234,57 +234,67 @@ export function RoomInfoView({
                         (() => {
                           const savedKey = `${entry.game.trim()}:${entry.slotName.trim()}`;
                           const connected = connectedBySavedKey.get(savedKey);
+                          const sessionActions = (
+                            <>
+                              {connected ? (
+                                <Button
+                                  type="button"
+                                  size="small"
+                                  variant="outlined"
+                                  color="warning"
+                                  disabled={
+                                    reconnecting || Boolean(quickSignInKey) || slotConnectBusy || dialogOpen
+                                  }
+                                  onClick={() => onSlotLogout?.(entry)}
+                                  aria-label={`Disconnect saved slot ${entry.game} ${entry.slotName}`}
+                                >
+                                  Disconnect
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="small"
+                                  variant="contained"
+                                  disabled={
+                                    reconnecting ||
+                                    Boolean(quickSignInKey) ||
+                                    slotConnectBusy ||
+                                    dialogOpen
+                                  }
+                                  onClick={() => void quickSignIn(entry)}
+                                  aria-label={`Connect saved slot ${entry.game} ${entry.slotName}`}
+                                >
+                                  {quickSignInKey === savedKey ? "Connecting…" : "Connect"}
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                size="small"
+                                color="inherit"
+                                disabled={reconnecting || Boolean(quickSignInKey) || slotConnectBusy}
+                                onClick={() => onDeleteGameSignIn(entry)}
+                                aria-label={`Delete saved slot ${entry.game} ${entry.slotName}`}
+                              >
+                                Delete
+                              </Button>
+                            </>
+                          );
                           return (
                             <ListItem
                               key={`${entry.game}:${entry.slotName}`}
                               secondaryAction={
-                                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                                  {connected ? (
-                                    <Button
-                                      type="button"
-                                      size="small"
-                                      variant="outlined"
-                                      color="warning"
-                                      disabled={
-                                        reconnecting || Boolean(quickSignInKey) || slotConnectBusy || dialogOpen
-                                      }
-                                      onClick={() => onSlotLogout?.(entry)}
-                                      aria-label={`Log out saved sign-in ${entry.game} ${entry.slotName}`}
-                                    >
-                                      Log out
-                                    </Button>
-                                  ) : (
-                                    <Button
-                                      type="button"
-                                      size="small"
-                                      variant="contained"
-                                      disabled={
-                                        reconnecting ||
-                                        Boolean(quickSignInKey) ||
-                                        slotConnectBusy ||
-                                        dialogOpen
-                                      }
-                                      onClick={() => void quickSignIn(entry)}
-                                      aria-label={`Sign in saved sign-in ${entry.game} ${entry.slotName}`}
-                                    >
-                                      {quickSignInKey === `${entry.game.trim()}:${entry.slotName.trim()}`
-                                        ? "Signing in…"
-                                        : "Sign in"}
-                                    </Button>
-                                  )}
-                                  <Button
-                                    type="button"
-                                    size="small"
-                                    color="inherit"
-                                    disabled={reconnecting || Boolean(quickSignInKey) || slotConnectBusy}
-                                    onClick={() => onDeleteGameSignIn(entry)}
-                                    aria-label={`Delete saved sign-in ${entry.game} ${entry.slotName}`}
-                                  >
-                                    Delete
-                                  </Button>
-                                </Stack>
+                                compact ? undefined : (
+                                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                                    {sessionActions}
+                                  </Stack>
+                                )
                               }
-                              sx={{ pr: 22 }}
+                              sx={{
+                                pr: compact ? 2 : 22,
+                                alignItems: "flex-start",
+                                flexDirection: compact ? "column" : "row",
+                                gap: compact ? 1 : 0,
+                              }}
                             >
                               <ListItemText
                                 primary={<Typography variant="body2">{entry.game}</Typography>}
@@ -312,6 +322,11 @@ export function RoomInfoView({
                                   </Stack>
                                 }
                               />
+                              {compact ? (
+                                <Stack direction="row" spacing={1} sx={{ alignItems: "center", alignSelf: "flex-end" }}>
+                                  {sessionActions}
+                                </Stack>
+                              ) : null}
                             </ListItem>
                           );
                         })(),

@@ -30,7 +30,7 @@ test.describe("items page", () => {
     await page.getByRole("button", { name: "Connect" }).click();
     await page.getByRole("button", { name: "Pick Me Game" }).click();
     await page.getByLabel("Slot name").fill("Dandoku");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
     await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
 
     await page.getByRole("tab", { name: "Items" }).click();
@@ -90,7 +90,7 @@ test.describe("items page", () => {
     await page.getByRole("button", { name: "Connect" }).click();
     await page.getByRole("button", { name: "Pick Me Game" }).click();
     await page.getByLabel("Slot name").fill("Dandoku");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
     await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
 
     await page.getByRole("tab", { name: "Items" }).click();
@@ -136,7 +136,7 @@ test.describe("items page", () => {
     await page.getByRole("button", { name: "Connect" }).click();
     await page.getByRole("button", { name: "Pick Me Game" }).click();
     await page.getByLabel("Slot name").fill("Dandoku");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
     await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
 
     await page.getByRole("tab", { name: "Items" }).click();

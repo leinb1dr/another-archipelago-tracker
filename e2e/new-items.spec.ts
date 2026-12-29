@@ -54,7 +54,7 @@ async function signIn(page: Page) {
   await page.getByRole("textbox", { name: "Port" }).press("Enter");
   await page.getByRole("button", { name: "Pick Me Game", exact: true }).click();
   await page.getByLabel("Slot name").fill("Dandoku");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
   await expect(page.getByRole("heading", { name: "Overall status", level: 2 })).toBeVisible();
 }
 
@@ -73,7 +73,7 @@ test("lists items received after the last item of the previous visit", async ({ 
   const rows = section.getByRole("listitem");
 
   await signIn(page);
-  await expect(section.getByText("New items will be listed here the next time you sign in.")).toBeVisible();
+  await expect(section.getByText("New items will be listed here the next time you connect.")).toBeVisible();
   await expect.poll(async () => (await readMarker(page))?.itemCount).toBe(1);
   const first = await readMarker(page);
   expect(first?.receivedAt).toBeGreaterThan(0);
@@ -104,14 +104,14 @@ test("lists items received after the last item of the previous visit", async ({ 
   await page.getByRole("tab", { name: "Status" }).click();
   await expect(rows).toHaveCount(2);
 
-  await page.getByRole("banner").getByRole("button", { name: "Log out" }).click();
-  await page.getByRole("dialog", { name: "Session" }).getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Manage Slots" }).click();
+  await page.getByRole("button", { name: "Disconnect saved slot Pick Me Game Dandoku" }).click();
   await expect(page.getByRole("heading", { name: "Choose a game", level: 2 })).toBeVisible();
   inventory.push(LOCKED);
 
   await page.getByRole("button", { name: "Pick Me Game", exact: true }).click();
   await page.getByLabel("Slot name").fill("Dandoku");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("E2E Locked Relic");
 
