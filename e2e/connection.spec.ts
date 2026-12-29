@@ -227,6 +227,50 @@ test.describe("connection", () => {
     assertNoPageErrors();
   });
 
+  test("add-slot side menu shows Previous sessions above Games without Completed checks", async ({
+    page,
+  }) => {
+    const assertNoPageErrors = trackPageErrors(page);
+    await page.goto("/");
+    await page.getByLabel("Host").fill("127.0.0.1");
+    await page.getByLabel("Port").fill("53087");
+    await page.getByRole("button", { name: "Connect" }).click();
+
+    await page.getByRole("button", { name: "Pick Me Game" }).click();
+    await page.getByLabel("Slot name").fill("Dandoku");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByText("Connected as Dandoku.")).toBeVisible();
+
+    await page.getByRole("banner").getByRole("button", { name: "Add slot" }).click();
+    const addSlotHeading = page.getByRole("heading", { name: "Add slot", level: 2 });
+    await expect(addSlotHeading).toBeVisible();
+    const addSlotMenu = page.locator(".MuiCard-root").filter({ has: addSlotHeading });
+
+    const previousSessions = addSlotMenu.getByRole("heading", {
+      name: "Previous sessions (1)",
+      level: 3,
+    });
+    const games = addSlotMenu.getByRole("heading", { name: "Games (2)", level: 3 });
+    await expect(previousSessions).toBeVisible();
+    await expect(games).toBeVisible();
+    await expect(addSlotMenu.getByText("Completed checks")).toHaveCount(0);
+    await expect(addSlotMenu.getByRole("progressbar", { name: "Completed checks progress" })).toHaveCount(0);
+
+    const previousBox = await previousSessions.boundingBox();
+    const gamesBox = await games.boundingBox();
+    expect(previousBox).not.toBeNull();
+    expect(gamesBox).not.toBeNull();
+    expect(previousBox!.y).toBeLessThan(gamesBox!.y);
+
+    await expect(
+      page.getByRole("region", { name: "Overall status" }).getByRole("progressbar", {
+        name: "Completed checks progress",
+      }),
+    ).toBeVisible();
+
+    assertNoPageErrors();
+  });
+
   test("slot logout removes only active slot session", async ({ page }) => {
     const assertNoPageErrors = trackPageErrors(page);
     await page.goto("/");
