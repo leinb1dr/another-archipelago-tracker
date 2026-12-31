@@ -9,7 +9,7 @@ import {
 } from "./socketLiveness";
 
 /** How often intended room and slot sockets are confirmed. */
-export const CONNECTION_CHECK_INTERVAL_MS = 10_000;
+export const CONNECTION_CHECK_INTERVAL_MS = 60_000;
 
 /** How long to wait for a liveness probe reply before treating the socket as a zombie. */
 export const CONNECTION_PROBE_TIMEOUT_MS = 5_000;
