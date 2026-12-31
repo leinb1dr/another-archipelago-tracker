@@ -12,7 +12,7 @@ import Stack from "@mui/material/Stack";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { alpha, useTheme } from "@mui/material/styles";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildArchipelagoWsUrl,
   normalizeHost,
@@ -39,6 +39,7 @@ import {
   upsertRecentConnection,
   type RecentConnection,
 } from "./connection/recentConnectionsStorage";
+import { useIntendedConnectionRecovery } from "./connection/useIntendedConnectionRecovery";
 import { useRoomDataPackage } from "./connection/useRoomDataPackage";
 import {
   assignSlotConnectionColor,
@@ -81,6 +82,7 @@ type SlotSessionEntry = {
   socket: WebSocket;
   session: SlotSession;
   slotNameUsed: string;
+  credentials: MultiSlotCredentials;
 };
 
 function App() {
@@ -111,6 +113,10 @@ function App() {
   const [sessionHandshakeRaw, setSessionHandshakeRaw] = useState<string | null>(null);
   const [connectionColors, setConnectionColors] = useState(loadSlotConnectionColors);
   const [cachedRoomProgressSummary, setCachedRoomProgressSummary] = useState<RoomProgressSummary | null>(null);
+  const [stayConnected, setStayConnected] = useState(false);
+  const stayConnectedRef = useRef(false);
+  const roomSocketRef = useRef<WebSocket | null>(null);
+  const slotSessionsRef = useRef<SlotSessionEntry[]>([]);
 
   const { entries: messageLogEntries, clear: clearMessageLog } = useInboundMessageLog(
     roomSocket,
@@ -170,12 +176,19 @@ function App() {
     setCachedRoomProgressSummary(summary);
   }, [host, port, room, roomDataPackage.status, roomDataPackage.data]);
 
+  roomSocketRef.current = roomSocket;
+
+  useEffect(() => {
+    slotSessionsRef.current = slotSessions;
+  }, [slotSessions]);
+
   useEffect(() => {
     return () => {
-      roomSocket?.close();
-      for (const entry of slotSessions) entry.socket.close();
+      stayConnectedRef.current = false;
+      roomSocketRef.current?.close();
+      for (const entry of slotSessionsRef.current) entry.socket.close();
     };
-  }, [roomSocket, slotSessions]);
+  }, []);
 
   const runConnect = useCallback(async (hostRaw: string, portRaw: string, friendlyName?: string) => {
     const he = validateHost(hostRaw);
@@ -191,6 +204,8 @@ function App() {
 
     setFormError(null);
     setConnecting(true);
+    stayConnectedRef.current = false;
+    setStayConnected(false);
     try {
       const url = buildArchipelagoWsUrl(nextHost, nextPort);
       const { room: nextRoom, socket, firstMessageRaw } = await connectAndAwaitRoomInfo(url);
@@ -218,6 +233,8 @@ function App() {
       setRoom(nextRoom);
       setSessionHandshakeRaw(firstMessageRaw);
       setRoomSocket(socket);
+      stayConnectedRef.current = true;
+      setStayConnected(true);
       upsertRecentConnection(nextHost, nextPort, friendlyName);
       setRecentConnections(loadRecentConnections());
     } catch (e) {
@@ -233,6 +250,9 @@ function App() {
   }, [host, port, connectionName, runConnect]);
 
   const leaveCurrentRoom = useCallback(() => {
+    stayConnectedRef.current = false;
+    setStayConnected(false);
+    slotSessionsRef.current = [];
     leaveRoomSession({
       roomSocket,
       slotSessions,
@@ -274,6 +294,9 @@ function App() {
         );
         setConnectionColors(loadSlotConnectionColors());
       }
+      slotSessionsRef.current = slotSessionsRef.current.filter(
+        (sessionEntry) => sessionEntry.key !== matched.key,
+      );
       matched.socket.close();
       setSlotSessions((prev) => prev.filter((sessionEntry) => sessionEntry.key !== matched.key));
       setActiveSlotKey((prev) => {
@@ -298,7 +321,9 @@ function App() {
           const existing = prev.find((entry) => entry.key === key);
           if (existing) existing.socket.close();
           const next = prev.filter((entry) => entry.key !== key);
-          return [...next, { key, socket, session, slotNameUsed: credentials.slotName }];
+          const updated = [...next, { key, socket, session, slotNameUsed: credentials.slotName, credentials }];
+          slotSessionsRef.current = updated;
+          return updated;
         });
         setActiveSlotKey(key);
         assignSlotConnectionColor(
@@ -324,6 +349,29 @@ function App() {
     },
     [host, port, room],
   );
+
+  const { reconnecting } = useIntendedConnectionRecovery({
+    intended: stayConnected && Boolean(room),
+    intendedRef: stayConnectedRef,
+    host,
+    port,
+    room,
+    roomSocket,
+    slotSessions,
+    slotSessionsRef,
+    onRoomRestored: ({ room: nextRoom, socket, firstMessageRaw }) => {
+      setRoom(nextRoom);
+      setSessionHandshakeRaw(firstMessageRaw);
+      setRoomSocket(socket);
+    },
+    onSlotRestored: (key, { socket, session }) => {
+      setSlotSessions((prev) => {
+        const next = prev.map((entry) => (entry.key === key ? { ...entry, socket, session } : entry));
+        slotSessionsRef.current = next;
+        return next;
+      });
+    },
+  });
 
   return (
     <Box
@@ -572,6 +620,7 @@ function App() {
                         room={room}
                         socket={entry.socket}
                         slotSession={entry.session}
+                        reconnecting={reconnecting}
                         onNotify={setSnackbarMessage}
                         registeredGames={registeredGames}
                         connectionColor={
@@ -593,6 +642,7 @@ function App() {
               ) : (
                 <RoomInfoView
                   room={room}
+                  reconnecting={reconnecting}
                   serverHost={host}
                   serverPort={port}
                   recentGameSignIns={recentGameSignIns}
@@ -663,6 +713,7 @@ function App() {
                 <RoomInfoView
                   room={room}
                   compact
+                  reconnecting={reconnecting}
                   serverHost={host}
                   serverPort={port}
                   recentGameSignIns={recentGameSignIns}

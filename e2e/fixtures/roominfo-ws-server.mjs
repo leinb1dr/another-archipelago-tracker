@@ -27,10 +27,33 @@ const roomInfoPacket = [
   },
 ];
 
+/** @type {Set<import("ws").WebSocket>} */
+const clients = new Set();
+/** Sockets that stay open but ignore inbound packets (zombie simulation). */
+const zombies = new Set();
+
 const server = createServer((req, res) => {
   if (req.url === "/health") {
     res.writeHead(200, { "Content-Type": "text/plain" });
     res.end("ok");
+    return;
+  }
+  if (req.url === "/drop") {
+    for (const client of clients) {
+      try {
+        client.terminate();
+      } catch {
+        /* ignore */
+      }
+    }
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    res.end("dropped");
+    return;
+  }
+  if (req.url === "/zombie") {
+    for (const client of clients) zombies.add(client);
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    res.end("zombied");
     return;
   }
   res.writeHead(404);
@@ -355,11 +378,17 @@ function handleCreateHints(session, packet) {
 }
 
 wss.on("connection", (socket) => {
+  clients.add(socket);
+  socket.on("close", () => {
+    clients.delete(socket);
+    zombies.delete(socket);
+  });
   socket.send(JSON.stringify(roomInfoPacket));
   /** @type {{ slot: number, hints: object[], hintPoints: number } | null} */
   let session = null;
 
   socket.on("message", (raw) => {
+    if (zombies.has(socket)) return;
     try {
       const data = JSON.parse(raw.toString());
       if (!Array.isArray(data)) return;
