@@ -31,6 +31,11 @@ export default defineConfig({
       command: "npx vite --host 127.0.0.1 --port 5173",
       url: baseURL,
       reuseExistingServer: !process.env.CI,
+      env: {
+        ...process.env,
+        VITE_CONNECTION_CHECK_INTERVAL_MS: "1500",
+        VITE_CONNECTION_PROBE_TIMEOUT_MS: "700",
+      },
     },
   ],
 });

@@ -38,6 +38,7 @@ export function useTrackerSession(options: {
   const [tracker, setTracker] = useState<TrackerRuntimeState | null>(null);
   const [protocolError, setProtocolError] = useState<string | null>(null);
   const sessionKeyRef = useRef<string>("");
+  const sessionSocketRef = useRef<WebSocket | null>(null);
   const deferredHintsGetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trackerRef = useRef<TrackerRuntimeState | null>(null);
 
@@ -96,13 +97,15 @@ export function useTrackerSession(options: {
       }
       setTracker(null);
       sessionKeyRef.current = "";
+      sessionSocketRef.current = null;
       return;
     }
 
     const key = `${slotSession.displayName}:${slotSession.connected.slot}:${slotSession.game}`;
-    const isNew = sessionKeyRef.current !== key;
+    const isNew = sessionKeyRef.current !== key || sessionSocketRef.current !== socket;
     if (isNew) {
       sessionKeyRef.current = key;
+      sessionSocketRef.current = socket;
     }
 
     const onMessage = (ev: MessageEvent) => {
